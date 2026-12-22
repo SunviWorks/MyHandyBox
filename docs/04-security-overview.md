@@ -1,0 +1,44 @@
+# 04 - Security overview
+
+> What MyHandyBox does, what protects you, and what it does **not** protect. More on passwords: [02 - Secret management](02-secret-management.md).
+
+## What MyHandyBox is
+
+A small web app that runs on one person's computer and keeps bookmarks and notes in files there. There is no MyHandyBox server, account or cloud service,
+and the program does not send your data to anyone: no telemetry and no update checks. MyHandyBox itself does not connect to the internet. It uses no third-party packages and never downloads one.
+The complete source code comes with it, so you can read it or scan it with any tool of your choice.
+
+## What protects you
+
+| Area | Protection |
+|---|---|
+| Web app | Listens on `127.0.0.1` only; checks the Host header; every API call needs a random token made at each start; a Content-Security-Policy allows only the app's own scripts |
+| Secrets at rest | AES-256-GCM, key derived from your master password (PBKDF2-SHA256, 1,000,000 rounds). The password is never stored; the key is held in memory only |
+| Secrets in use | Shown in the browser only when you ask, and hidden again after 30 seconds and when secrets lock. Locked again after minutes without use |
+| Sharing | A file with passwords is encrypted as a whole with a sharing password (at least 10 characters) |
+| Log | No log file is kept unless you set `"keepLogFile": true`; then `app/logs/myhandybox.log` repeats what the window shows. Started without a window, the same text goes to a temporary file (`%TEMP%\myhandybox.log` or `/tmp/myhandybox.log`). Neither contains secrets or what you typed into a refused request, but they name folders and items, so read them before sharing |
+| Backup | "Back up my data" downloads the data folder as a zip: secrets stay encrypted, everything else in it is readable, so treat the file like the data folder |
+| Data and code | Your data lives in a separate folder, outside the program folder |
+| Ready-to-run copy | For a fast start, MyHandyBox builds a copy on your computer from the source in this folder (`fast-start`), and builds it again when the source changes. If you have read or scanned the source and want to run exactly that, delete `fast-start.txt` and the `fast-start` folder |
+
+Your master password is turned into a key with PBKDF2-HMAC-SHA256, using 1,000,000 rounds.
+[OWASP's Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
+recommends at least 600,000 rounds for this method (checked December 2026). MyHandyBox has not been audited or certified
+by OWASP or anyone else.
+
+## What it does not protect (please read)
+
+1. **Anyone who can reach your loopback address can use the app.** There is no sign-in, so other users or programs on the same computer (for example a shared or terminal server) could open it and, while secrets are unlocked, reveal them. Use it on a computer only you use.
+2. **Not encrypted:** notes and their pictures, and the readable parts of bookmarks (everything except the fields you lock).
+3. **A weak master password is the weak point.** `vault.json` lets an attacker test guesses offline. Use a long, unique password and never share `vault.json`.
+4. **No tamper-proof record.** "Created / changed by" is the name typed on the Welcome page.
+5. **Unlocked means readable.** Lock when you step away.
+6. **Your browser and your computer.** A browser extension that may read web pages, or harmful software on your computer, can see what you see and type, including your master password.
+7. **Copied text.** A copied secret stays on the clipboard, and in your computer's clipboard history if that is switched on.
+
+## What we recommend
+
+- Use a long master password that you use nowhere else, and write it down safely: MyHandyBox cannot recover it.
+- Keep passwords in locked bookmark fields, never in notes.
+- Keep the data folder out of Git and uncontrolled cloud folders.
+- Do not make the program's port reachable from a network.

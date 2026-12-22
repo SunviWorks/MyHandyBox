@@ -1,0 +1,18 @@
+# Line endings, so the app starts on Windows, macOS and Linux.
+# Source and text files: stored and checked out with LF on every system.
+* text=auto eol=lf
+
+# Shell launchers must use LF (CRLF breaks them on macOS and Linux).
+*.sh text eol=lf
+
+# Windows launchers must use CRLF. Stored as-is (no conversion) so a ZIP download is correct too.
+*.bat -text
+*.cmd -text
+
+# Binary files: never touch
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary

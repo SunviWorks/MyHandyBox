@@ -1,0 +1,56 @@
+<!doctype html>
+<!-- MyHandyBox - developed by Aseem Sharma -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="app-token" content="__TOKEN__">
+  <meta name="product-name" content="__PRODUCT_NAME__">
+  <meta name="product-slug" content="__PRODUCT_SLUG__">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🧰%3C/text%3E%3C/svg%3E">
+  <title>Quick Notes · __PRODUCT_NAME__</title>
+  <script src="/js/theme.js"></script>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <header class="topbar sticky-top">
+    <a class="brand" href="/"><span class="brand-mark">__PRODUCT_INITIAL__</span> __PRODUCT_NAME__</a>
+    <nav class="nav">__NAV__</nav>
+    <span class="spacer"></span>
+    <input id="search" class="search" type="search" placeholder="Search notes…   ( / )" aria-label="Search notes" title="Search titles, tags and text. Add created:2026 or updated:2026-12 to search by date. Press / to jump here from anywhere. Down arrow moves into the list; Esc clears.">
+    <div id="app-menu"></div>
+  </header>
+
+  <main class="wide-page notes-page">
+    <aside class="notes-side">
+      <button id="new-button" class="btn primary" title="Start a new note (Alt+N)">＋ New note</button>
+      <details class="menu import-menu">
+        <summary class="btn small" title="Bring in existing Markdown notes">⬆ Import ▾</summary>
+        <div class="menu-items import-items">
+          <button id="import-files" class="btn small" title="Add existing .md files as notes. Each gets a title from its heading (or its file name).">⬆ Import .md files</button>
+          <button id="import-folder" class="btn small" title="Add every .md file in a folder, together with the pictures they use">📁 Import folder</button>
+        </div>
+      </details>
+      <div class="notes-controls">
+        <select id="sort" aria-label="Sort notes"><option value="updated">Recently updated</option><option value="created">Recently created</option><option value="name">Title A–Z</option></select>
+        <select id="when" aria-label="Filter by date"><option value="">Any date</option><optgroup label="Updated"><option value="updated:1">Updated today</option><option value="updated:7">Updated in the last 7 days</option><option value="updated:30">Updated in the last 30 days</option></optgroup><optgroup label="Created"><option value="created:1">Created today</option><option value="created:7">Created in the last 7 days</option><option value="created:30">Created in the last 30 days</option></optgroup></select>
+        <button id="with-pictures" class="chip" type="button" title="Show only notes that have pictures">With pictures</button>
+      </div>
+      <div id="tag-chips" class="chips"></div>
+      <p id="list-count" class="muted small list-count" aria-live="polite"></p>
+      <div id="list" class="notes-list"></div>
+    </aside>
+    <section id="editor" class="notes-editor"></section>
+  </main>
+
+  __FEATURE_SCRIPTS__
+
+  <script src="/js/common.js"></script>
+  <script src="/js/quick-search.js"></script>
+  <script src="/js/keys-help.js"></script>
+  <script src="/js/markdown.js"></script>
+  <script src="/js/text-match.js"></script>
+  <script src="/js/notes.js"></script>
+  <script src="/js/note-import.js"></script>
+</body>
+</html>

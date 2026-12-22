@@ -1,0 +1,145 @@
+MyHandyBox Source-Available Licence
+Licence version 1.0
+
+Copyright © 2026 Aseem (also known as Aseem Sharma). All rights reserved to the
+extent protected by applicable law, except as expressly granted under this
+licence.
+
+Published under the SunviWorks brand.
+Contact: myhandybox.support@gmail.com
+
+Third-party components and materials remain subject to their respective
+ownership rights and licence terms.
+
+1. Scope
+
+This licence applies to the original MyHandyBox software, including its
+source code, application assets and accompanying documentation, to the
+extent that the copyright holder has the right to license them (the
+"Software"). It applies to the release distributed with this licence.
+
+Third-party components are subject to their respective licences and
+notices. Nothing in this licence restricts rights granted under those
+separate licences or rights that cannot lawfully be restricted.
+
+2. Permission to use and customise
+
+Subject to this licence, the copyright holder grants you a worldwide,
+non-exclusive, royalty-free licence to:
+
+(a) download, install, access and use this release for your own lawful
+    personal purposes or for the internal activities of your organisation,
+    including business and professional use;
+(b) inspect, review, analyse and test the source code;
+(c) copy the Software as reasonably necessary for your authorised use,
+    including backups and installation on devices you are authorised to
+    use;
+(d) modify and customise the Software for your own use or for internal
+    use within your organisation; and
+(e) provide copies within your organisation to its employees and
+    contractors, solely for the authorised internal use described above,
+    subject to this licence.
+
+In this licence, your employees, and your contractors while they work for
+you, are inside your organisation.
+
+These permissions do not require a payment for this release. If you are
+acting on behalf of an organisation, you must have authority to do so.
+
+3. Redistribution and commercial exploitation
+
+Except for the permissions expressly granted in this licence, rights
+granted by the applicable GitHub Terms of Service, applicable third-party
+licences or non-excludable legal rights, you must obtain the copyright
+holder's prior written permission before:
+
+(a) distributing, republishing, mirroring or otherwise providing copies
+    of the Software or modifications to anyone outside your organisation;
+(b) selling, renting, sublicensing or bundling the Software or a modified
+    version for distribution to third parties;
+(c) offering the Software or a modified version as a hosted or managed
+    service for third parties; or
+(d) using the Software's protected source code or assets in another
+    product intended for third-party distribution.
+
+These restrictions apply whether the Software is modified or unmodified,
+whether in source or compiled form, and whether distribution is free or
+paid. You may share links to the official repository or releases.
+
+Where the Software is published in a public GitHub repository, this
+licence does not restrict viewing, forking or other rights expressly
+granted through GitHub's functionality under its applicable Terms of
+Service. Those platform-specific rights do not themselves grant further
+permission under this licence to distribute or commercialise the
+Software independently.
+
+4. Ownership and attribution
+
+The copyright holder retains ownership of the original Software and all
+rights not expressly granted. Retain applicable copyright, licence and
+third-party attribution notices in your copies and modifications.
+
+This licence does not transfer ownership of your own original
+contributions or independent creations to the copyright holder, or grant
+rights to distribute a derivative of the Software beyond this licence.
+
+No right to use the MyHandyBox or SunviWorks names, logos or branding to
+suggest an affiliation, endorsement or official origin is granted.
+Accurate factual references and legally permitted uses are unaffected.
+
+5. Future versions and commercial offerings
+
+The copyright holder may continue to develop, discontinue, commercialise
+or change the licensing and pricing of future releases of MyHandyBox,
+and may introduce optional payments, subscriptions, paid features,
+commercial licences or support services.
+
+This licence does not guarantee future versions, updates or support.
+
+A future release may be made available under different terms. Such
+terms will be communicated before that release or offering is acquired
+and accepted. They do not automatically change the permissions granted
+by this licence for copies of this release lawfully obtained under it.
+
+6. Ending the licence
+
+If you materially breach this licence, the copyright holder may notify
+you of the breach and, where the breach can be remedied, provide a
+reasonable opportunity to remedy it before terminating your permission
+to use the Software. Termination is subject to applicable law.
+
+On termination, stop using and distributing copies of the Software
+except to the extent permitted by law. This does not require deletion of
+your own bookmarks, notes, secrets or other user data.
+
+7. Warranty and liability
+
+The Software is provided on an "as is" and "as available" basis, subject
+to applicable law. The copyright holder gives no additional voluntary
+warranty that the Software will be uninterrupted, error-free, secure
+against every threat or suitable for every purpose.
+
+To the extent permitted by law, the copyright holder is not liable for any
+loss or damage from using, or being unable to use, the Software, including
+loss of data or secrets. This includes loss or damage caused by your
+unauthorised disclosure of information, insecure device configuration,
+unauthorised sharing of device access, misuse, failure to safeguard
+credentials or modifications not supplied or approved by the copyright
+holder.
+
+Nothing in this licence excludes, restricts or modifies any statutory
+guarantee, right, remedy or liability that cannot lawfully be excluded,
+restricted or modified, including under the Australian Consumer Law
+where applicable.
+
+See the accompanying TERMS.md for conditions concerning use and
+security responsibilities. See SECURITY.md for vulnerability reporting.
+
+8. Governing law
+
+This licence is governed by the laws of New South Wales, Australia,
+without depriving you of any mandatory protections or remedies available
+under the laws that apply to you.
+
+Questions or requests for written permission:
+myhandybox.support@gmail.com

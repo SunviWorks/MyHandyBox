@@ -1,0 +1,2 @@
+Fast start is on. MyHandyBox is built once on this computer, into the folder "fast-start", and starts from there.
+To switch it off, delete this file and the folder "fast-start".

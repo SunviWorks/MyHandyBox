@@ -1,0 +1,140 @@
+# MyHandyBox
+
+**Your everyday handy tools: bookmarks you can find again, notes you can write in a moment, and passwords kept safe.**
+
+MyHandyBox is an independently developed, source-available productivity application. Its source code is publicly
+accessible for transparency, independent review and personal customisation.
+
+It is a small program that runs on your own computer and opens in your web browser. You save your things in a folder you
+choose. There is no account to make, and MyHandyBox does not send your things to anyone. This version is free to use: see
+[what you may and may not do](#what-you-may-and-may-not-do).
+
+MyHandyBox is independently designed, developed and maintained by Aseem Sharma with the assistance of AI-powered
+development tools. It is published under the SunviWorks brand.
+
+## What is in it
+
+- **Bookmarks.** Keep links, things to copy (an account number, a Wi-Fi name) and passwords together, with a name and tags so you can find them again.
+  Click a link to open it; click a text to copy it. Lock a field (the 🔒 button) and it is stored encrypted.
+  You can bring in the bookmarks of your browser, and share some with another person.
+- **Quick Notes.** Write a note and it saves itself. Paste a screenshot straight into it. Make lists with boxes to tick.
+- **Search.** One search box (press **Ctrl+K**, or **⌘+K** on a Mac) finds your bookmarks and your notes.
+
+## What you need
+
+One thing: the **.NET 10 SDK** (the SDK, not only the "runtime"). It is a free download from Microsoft:
+<https://dotnet.microsoft.com/download/dotnet/10.0>
+
+You do not have to check first. If the SDK is missing when you start MyHandyBox, it says so, shows Microsoft's download link
+and offers to open it. MyHandyBox needs nothing else. Details: [docs/03-prerequisites.md](docs/03-prerequisites.md).
+
+## Start it
+
+1. Unzip the MyHandyBox folder anywhere you like.
+2. **Windows:** double-click **`start.bat`**. **macOS and Linux:** open a terminal in the folder and run **`./start.sh`**
+   (if it says "permission denied", run `chmod +x *.sh` once).
+3. Your browser opens MyHandyBox at **<http://127.0.0.1:8775>**. The first start takes a little longer, because the program is being prepared.
+
+**It starts fast after that.** The first time, MyHandyBox prepares a ready-to-run copy of itself on your computer, in the folder
+`fast-start`, and uses it from then on. You do not have to do anything: it prepares a new one by itself after an update.
+
+The first time, a **Welcome** page asks two small things: your name, and where to keep your things (a folder; it suggests one and creates it for you).
+That is all. To stop MyHandyBox, choose **☰ > Quit** in the page.
+
+Want it to start by itself when you sign in, or to have an icon on your desktop? Both are one click in **☰ > Settings**.
+
+## Your passwords and secrets
+
+**Your data stays on your computer.** MyHandyBox is designed to work only on your computer. It does not send your bookmarks,
+notes or secrets to us or to anyone else. It has no telemetry, online account, cloud storage or automatic updates, and it
+answers only your own computer.
+
+Other things work on their own, outside MyHandyBox: your web browser and its extensions, your operating system, the .NET
+software, websites you open from your bookmarks, and cloud copy services. For example, if your data folder is inside
+OneDrive or Dropbox, that service copies your files.
+
+No program can promise complete safety. Read what is and is not protected in the
+[security overview](docs/04-security-overview.md).
+
+The first time you lock a field, MyHandyBox asks you to make a **master password** (at least 10 characters). It locks every secret you keep.
+
+- The master password is **never saved anywhere**. **MyHandyBox has no way to recover your locked secrets if you forget it**, and neither do we. Write it down and keep it in a safe place.
+- MyHandyBox locks your secrets again by itself after some minutes without use, and whenever you press **Lock**.
+- Notes and the other fields of a bookmark are **not** encrypted. Keep passwords in a locked bookmark field, not in a note.
+- You can change the master password in **Settings**.
+
+More: [docs/02-secret-management.md](docs/02-secret-management.md) and [docs/04-security-overview.md](docs/04-security-overview.md).
+
+## Your things are yours
+
+| | |
+|---|---|
+| **The program** | this folder (with `fast-start`, the ready-to-run copy it makes). You can replace it with a newer version at any time. |
+| **Your things** | your data folder, somewhere else on your computer. Nothing you make is saved in the program folder. |
+
+- To see where the data folder is, hover over the **MyHandyBox** logo, or choose **☰ > Open data folder**.
+- **Back up:** choose **☰ > Back up my data** and save the file somewhere safe. Secrets stay encrypted in it; the rest is readable, so keep it private.
+- **Move to another computer:** copy the data folder, install MyHandyBox there, and choose that folder in the Welcome page (or in **Settings**).
+- **Deleted something by mistake?** Bookmarks and notes go to a recycle bin first (**Settings > Deleted items**); you can also press **Undo** right after.
+
+## If something goes wrong
+
+| What you see | What to do |
+|---|---|
+| "The .NET 10 SDK is required" | Install the .NET 10 SDK, then open a **new** window and start again. |
+| "Could not start on port 8775" | MyHandyBox may already be running (open <http://127.0.0.1:8775>), or another program uses that port. Stop it with `stop.bat` / `./stop.sh`, or choose another port in **Settings > Data & network**. |
+| The page says it has stopped | Start it again with `start.bat` / `./start.sh`. |
+| Something is wrong after moving the folder to another computer, or you just want a clean start | Stop MyHandyBox, delete the `fast-start` folder and start again. It is prepared again; nothing of yours is in it. |
+| A problem with a file in your data folder | MyHandyBox says which file. Nothing is overwritten; fix the file or restore your backup. |
+
+**Switching fast start off.** Delete the file `fast-start.txt` and the folder `fast-start`. MyHandyBox then prepares itself at every
+start, which takes a little longer. *Start when I sign in* and the desktop icon keep working. (Unzipping a new version puts the file
+back.) If your computer does not allow the ready-to-run copy, MyHandyBox simply starts the slower way by itself.
+
+**Log file.** MyHandyBox keeps none unless you ask for one. To find out why something fails, you can switch it on: open
+`app/myhandybox.settings.json` in a text editor, change `"keepLogFile": false` to `"keepLogFile": true`, then stop MyHandyBox
+and start it again. What it does is then written to `app/logs/myhandybox.log`. It does not record your master password or your locked secrets. It can contain names of your items and folders, so read it before you send it to anyone.
+
+Questions or problems: **myhandybox.support@gmail.com**
+
+## Good to know
+
+- MyHandyBox listens on your own computer only (`127.0.0.1`). Do not make that address reachable from a network.
+- It is made for one person on one computer. Anyone who can use your signed-in computer can open MyHandyBox.
+- It runs on Windows, macOS and Linux.
+- MyHandyBox does not update itself and does not check for new versions. New versions are on the official page:
+  <https://github.com/SunviWorks/MyHandyBox>
+
+## Check it for yourself
+
+- **MyHandyBox downloads nothing.** It uses no third-party packages and never fetches one from the internet, not on
+  the first start and not later. The only thing you download is the .NET SDK, from Microsoft.
+- **You have the complete source code.** It is all in this folder, as plain text. Read it, or scan it with any tool of your choice.
+- The start files also tell Microsoft's .NET tool to send no usage data and to look for no updates while it prepares MyHandyBox.
+
+## What you may and may not do
+
+| You may, without asking | You need our written permission first |
+|---|---|
+| Download and use this version, free | Give copies to anyone outside your organisation |
+| Use it at work, inside your organisation (employees and contractors) | Give a changed version to anyone outside your organisation |
+| Read and check the source code | Sell it, rent it, or include it in something you sell |
+| Change it for yourself, or for use inside your organisation | Offer it to others as an online service |
+| Share the link to the official download page | Use its code or artwork in a product you give to others |
+
+- **Source-available is not open source.** You can see the code, but you may not pass MyHandyBox on to others without permission.
+- **GitHub.** GitHub's own terms let GitHub users view this repository and copy it ("fork" it) on GitHub. That does not give
+  anyone permission to share or sell MyHandyBox in any other way.
+- **Free for now.** This version is free. Later we may offer paid versions, subscriptions, commercial licences or other paid
+  offers, or ask for an optional payment to support the work.
+- **Ownership.** The copyright stays with Aseem (also known as Aseem Sharma). Publishing the code on GitHub does not give
+  anyone else ownership.
+- **Ideas and bug reports are welcome.** For now, we do not accept code written by others.
+
+This is a short summary. The full rules are in the [licence](LICENSE) and the [terms of use](TERMS.md). If this summary and
+those documents say different things, the licence and the terms apply.
+
+## More
+
+- [Documentation](docs/README.md): how it works inside, secrets, requirements, security
+- [Licence](LICENSE) · [Terms](TERMS.md) · [Security policy](SECURITY.md)

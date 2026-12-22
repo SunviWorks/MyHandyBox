@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 470" width="980" height="470" role="img" aria-label="How the vault protects secrets"><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#475569"/></marker></defs><style>text{font-family:Segoe UI,Arial,sans-serif;font-size:13px;fill:#1c2533}.t{font-weight:700;font-size:15px}.s{font-size:12px;fill:#5b6778}.b{fill:#fff;stroke:#94a3b8;stroke-width:1.5}.blue{fill:#e8f0ff;stroke:#2458d3;stroke-width:1.5}.green{fill:#e6f5ee;stroke:#1f8a5b;stroke-width:1.5}.amber{fill:#fff3d6;stroke:#c98a00;stroke-width:1.5}.red{fill:#fdecea;stroke:#c0392b;stroke-width:1.5}.l{stroke:#475569;stroke-width:1.8;fill:none;marker-end:url(#a)}.d{stroke:#475569;stroke-width:1.5;fill:none;stroke-dasharray:5 4;marker-end:url(#a)}</style>
+<rect width="980" height="470" fill="#f8fafc"/>
+<text x="20" y="28" class="t">How a secret is locked and unlocked</text>
+<text x="20" y="62" class="t">Saving a secret</text>
+<rect x="20" y="75" width="150" height="50" rx="8" class="blue"/><text x="34" y="96">Master password</text><text x="34" y="114" class="s">typed once per session</text>
+<rect x="215" y="75" width="150" height="50" rx="8" class="b"/><text x="229" y="96">+ salt (random)</text><text x="229" y="114" class="s">from vault.json</text>
+<rect x="410" y="75" width="170" height="50" rx="8" class="green"/><text x="424" y="96">PBKDF2-SHA256</text><text x="424" y="114" class="s">200,000 rounds</text>
+<rect x="625" y="75" width="150" height="50" rx="8" class="amber"/><text x="639" y="96">32-byte key</text><text x="639" y="114" class="s">kept in memory only</text>
+<path class="l" d="M170 100 L215 100"/><path class="l" d="M365 100 L410 100"/><path class="l" d="M580 100 L625 100"/>
+<rect x="20" y="160" width="150" height="50" rx="8" class="blue"/><text x="34" y="181">Secret value</text><text x="34" y="199" class="s">for example a password</text>
+<rect x="215" y="160" width="365" height="50" rx="8" class="green"/><text x="229" y="181">AES-256-GCM  (random 12-byte nonce each time)</text><text x="229" y="199" class="s">scrambles it and adds a 16-byte tamper-check tag</text>
+<rect x="625" y="160" width="335" height="50" rx="8" class="amber"/><text x="639" y="181">enc:v1:  nonce | tag | scrambled value  (base64)</text><text x="639" y="199" class="s">this is what is written into bookmarks.json</text>
+<path class="l" d="M170 185 L215 185"/><path class="l" d="M580 185 L625 185"/>
+<path class="d" d="M700 125 L700 140 L400 140 L400 160"/>
+<text x="20" y="262" class="t">Checking the password (without storing it)</text>
+<rect x="20" y="275" width="940" height="75" rx="8" class="b"/>
+<text x="36" y="298">vault.json holds only:  salt  and  check  (the word "SunviWorks" encrypted with the key).</text>
+<text x="36" y="320">MyHandyBox derives a key from what you typed and tries to open "check". If it opens and says "SunviWorks", it is right.</text>
+<text x="36" y="342">A wrong password fails the tamper-check, so nothing is decrypted with a wrong key. The password is never written anywhere.</text>
+<text x="20" y="382" class="t">Reading a secret</text>
+<rect x="20" y="395" width="940" height="60" rx="8" class="b"/>
+<text x="36" y="418">Locked: the server answers "vault-locked" and the page asks for the password.  Unlocked: the value is decrypted in memory.</text>
+<text x="36" y="440">Lists show ******** only. A real value is sent when you press the eye or copy button.</text>
+</svg>

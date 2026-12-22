@@ -1,0 +1,53 @@
+<!doctype html>
+<!-- MyHandyBox - developed by Aseem Sharma -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="app-token" content="__TOKEN__">
+  <meta name="product-name" content="__PRODUCT_NAME__">
+  <meta name="product-slug" content="__PRODUCT_SLUG__">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🧰%3C/text%3E%3C/svg%3E">
+  <title>Settings · __PRODUCT_NAME__</title>
+  <script src="/js/theme.js"></script>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <header class="topbar sticky-top">
+    <a class="brand" href="/"><span class="brand-mark">__PRODUCT_INITIAL__</span> __PRODUCT_NAME__</a>
+    <nav class="nav">__NAV__</nav>
+    <span class="spacer"></span>
+    <input id="settings-search" class="search" type="search" placeholder="Search settings…   ( / )" aria-label="Search settings">
+    <div id="app-menu"></div>
+  </header>
+
+  <main class="wide-page">
+    <div class="page-head">
+      <div>
+        <h1>Settings</h1>
+        <p class="muted small">Nothing changes until you press Save.</p>
+      </div>
+    </div>
+    <div id="restart-banner" class="restart-banner" role="status" hidden></div>
+    <div class="settings-layout">
+      <nav id="settings-groups" class="settings-groups" aria-label="Groups of settings"></nav>
+      <form id="settings-form" novalidate>
+        <p id="no-match" class="muted" hidden>No setting matches your search.</p>
+        <div class="settings-save">
+          <button id="save-settings" class="btn primary" type="submit" disabled>Save</button>
+          <span id="settings-status" class="muted small" role="status"></span>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  __FEATURE_SCRIPTS__
+
+  <script src="/js/common.js"></script>
+  <script src="/js/text-match.js"></script>
+  <script src="/js/quick-search.js"></script>
+  <script src="/js/keys-help.js"></script>
+  <script src="/js/settings-actions.js"></script>
+  <script src="/js/settings.js"></script>
+</body>
+</html>

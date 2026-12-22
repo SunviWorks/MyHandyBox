@@ -1,0 +1,32 @@
+# Build output and caches
+bin/
+obj/
+*.tmp
+*.log
+logs/
+
+# Fast start: the program as built on this computer
+fast-start/
+
+# Local, per-machine files (never share)
+myhandybox.pid
+myhandybox.run
+*.pid
+app/myhandybox.settings.json
+
+# Editors and operating systems
+.vs/
+.idea/
+*.user
+*.suo
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Your data belongs in your data folder, never here (a safety net if a data folder is put inside)
+_deleted/
+Notes/
+bookmarks.json
+vault.json
+metadata.json
+tags.json
