@@ -42,13 +42,37 @@ When a reminder is due:
 - **📅 Calendar file** saves your coming reminders for the calendar on your phone, which can then remind you while this computer is off. It is a one-time copy.
 - **Settings > To-Do** switches the window or the notifications off, or keeps your words out of the notifications.
 
+**Turning notifications on.** If your browser blocks them (Edge may say *Automatically blocked*), click the icon at the left of the address
+bar, switch **Notifications** on, and reload the page. More from the makers:
+[Edge](https://support.microsoft.com/en-us/microsoft-edge/manage-website-notifications-in-microsoft-edge-0c555609-5bf2-479d-a59d-fb30a0b80b2b),
+[Chrome](https://support.google.com/chrome/answer/3220216), [Safari](https://support.apple.com/guide/safari/customize-website-notifications-sfri40734/mac).
+
+**"Not secure" in the address bar** is expected: MyHandyBox's address starts with `http`, not `https`. The page comes from your own computer and
+this traffic does not leave it. A certificate made at home would only bring bigger warnings.
+
 ## What you need
 
 One thing: the **.NET 10 SDK** (the SDK, not only the "runtime"). It is a free download from Microsoft:
 <https://dotnet.microsoft.com/download/dotnet/10.0>
 
-You do not have to check first. If the SDK is missing when you start MyHandyBox, it says so, shows Microsoft's download link
-and offers to open it. MyHandyBox needs nothing else. Details: [docs/03-prerequisites.md](docs/03-prerequisites.md).
+**You do not have to check first.** If it is missing when you start MyHandyBox, a page opens with one **Download** button for your computer.
+Then:
+
+1. Click **Download**.
+2. Open the downloaded file and click **Install**. Say **Yes** if your computer asks for permission.
+3. Go back to the MyHandyBox folder and double-click **`start.bat`** again (macOS and Linux: open a new terminal window and run **`./start.sh`** again).
+
+Or download it yourself:
+
+| Your computer | Direct download of the newest .NET 10 SDK |
+|---|---|
+| Windows (most PCs) | <https://aka.ms/dotnet/10.0/dotnet-sdk-win-x64.exe> |
+| Windows on an ARM processor | <https://aka.ms/dotnet/10.0/dotnet-sdk-win-arm64.exe> |
+| Mac with an Apple chip (M1 or later) | <https://aka.ms/dotnet/10.0/dotnet-sdk-osx-arm64.pkg> |
+| Mac with an Intel chip | <https://aka.ms/dotnet/10.0/dotnet-sdk-osx-x64.pkg> |
+| Linux | `sudo apt-get install -y dotnet-sdk-10.0` (Ubuntu), or [Microsoft's instructions](https://learn.microsoft.com/dotnet/core/install/linux) |
+
+MyHandyBox needs nothing else. Details: [docs/03-prerequisites.md](docs/03-prerequisites.md).
 
 ## Start it
 
@@ -61,10 +85,11 @@ and offers to open it. MyHandyBox needs nothing else. Details: [docs/03-prerequi
 `fast-start`, and uses it from then on. You do not have to do anything: it prepares a new one by itself after an update.
 
 The first time, a **Welcome** page asks two small things: your name, and where to keep your things (a folder; it suggests one and creates it for you).
-It also offers, if you like, to start MyHandyBox when you log in, and asks whether you want browser notifications for reminders. Whenever the Welcome page appears, it shows
+It also offers, if you like, to put a MyHandyBox icon on your desktop (then you never need `start.bat` again), to start MyHandyBox when you log in, and asks whether you want browser notifications for reminders. Whenever the Welcome page appears, it shows
 what is set now, so you can keep or change it. To stop MyHandyBox, choose **☰ > Quit** in the page.
 
 Want it to start by itself when you log in to your computer, or to have an icon on your desktop? Both are one click in **☰ > Settings**.
+To pin MyHandyBox to the Windows taskbar, make the desktop icon, right-click it, choose **Show more options**, then **Pin to taskbar**.
 
 ## Your passwords and secrets
 

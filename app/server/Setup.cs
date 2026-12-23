@@ -31,6 +31,7 @@ static class Setup
             ["suggestedFolder"] = Paths.SuggestedDataDir,
             ["dataFolder"] = Paths.DataDirChosen ? Paths.DataDir : null,
             ["startAtLogin"] = AutoStart.ForThisComputer().State().On,
+            ["desktopShortcut"] = DesktopShortcut.ForThisComputer().Exists,
             ["userName"] = AppSettings.UserName,
             ["suggestedName"] = SuggestedName(),
             ["minNameLength"] = AppSettings.MinNameLength, ["maxNameLength"] = AppSettings.MaxNameLength,
@@ -90,8 +91,9 @@ static class Setup
 
         if (folderTyped != null) CheckWritable(folderFull);      // last check: it is the only one that creates anything (the folder)
 
-        // Everything is valid: write. The start at login first (the computer may refuse it), then the settings, so a failure leaves nothing half done.
+        // Everything is valid: write. The start at login and the desktop icon first (the computer may refuse them), then the settings, so a failure leaves nothing half done.
         StartAtLogin(body);
+        DesktopIcon(body);
         if (name != null || folderTyped != null) AppSettings.Save(name, folderTyped);
         if (folderTyped != null) Paths.SetDataDir(folderTyped);
         try
@@ -113,6 +115,16 @@ static class Setup
         if (wanted.GetBoolean() == start.State().On) return;         // also leaves the entry of another copy alone when unticked
         if (wanted.GetBoolean()) start.Enable();
         else start.Disable();
+    }
+
+    // Made without a keyboard shortcut (Settings offers one); one that is there is left as it is.
+    static void DesktopIcon(JsonElement body)
+    {
+        if (!body.TryGetProperty("desktopShortcut", out var wanted) || wanted.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return;
+        var shortcut = DesktopShortcut.ForThisComputer();
+        if (wanted.GetBoolean() == shortcut.Exists) return;
+        if (wanted.GetBoolean()) shortcut.Create("");
+        else shortcut.Remove();
     }
 
     internal static void CheckWritable(string folder)

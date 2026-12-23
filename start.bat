@@ -93,12 +93,15 @@ echo MyHandyBox needs the .NET 10 SDK, and this computer does not have it.
 echo SDKs found:
 where dotnet >nul 2>nul
 if errorlevel 1 (echo   none) else (call dotnet --list-sdks)
-echo Get it from https://dotnet.microsoft.com/download/dotnet/10.0
+rem A page with the direct download for this computer and what to do next (app\help).
+set "DP_HELP=%~dp0app\help\dotnet-windows.html"
+if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" set "DP_HELP=%~dp0app\help\dotnet-windows-arm.html"
+echo How to install it: "%DP_HELP%"
 if "%MYHANDYBOX_NO_BROWSER%"=="1" exit /b 1
 if "%MYHANDYBOX_HIDDEN%"=="1" exit /b 1
-choice /C YN /M "Open the download page now"
-if errorlevel 2 exit /b 1
-start "" "https://dotnet.microsoft.com/download/dotnet/10.0"
+start "" "%DP_HELP%"
+echo After installing, double-click start.bat again.
+pause
 exit /b 1
 
 rem ---- fast start: build the copy (into an emptied fast-start\), and remember it when this computer cannot run it

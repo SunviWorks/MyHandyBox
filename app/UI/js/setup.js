@@ -74,12 +74,15 @@ function buildForm(status) {
   const parts = SETUP_PARTS.filter(part => part.applies(status)).map(part => part.create({ status, title, update: () => update() }));
   parts.forEach(part => sections.push({ element: part.element, missing: part.missing, shows: () => part.shows(data), isReady: part.isReady }));
 
-  // ---- optional: start with the computer, and what a feature offers (features.js: welcome)
+  // ---- optional: start with the computer, an icon on the desktop, and what a feature offers (features.js: welcome)
   const offers = featureParts('welcome').map(part => part.create(status)).filter(Boolean);
   const atLogin = h('input', { type: 'checkbox', name: 'startAtLogin', checked: Boolean(status.startAtLogin) });
+  const onDesktop = h('input', { type: 'checkbox', name: 'desktopShortcut', checked: Boolean(status.desktopShortcut) });
   const extras = h('section', { class: 'setup-section' }, h('h3', { class: 'setup-title' }, 'Optional (you can change these later)'),
     h('label', { class: 'check' }, atLogin, `Start ${PRODUCT.name} when I log in to this computer`),
     h('p', { class: 'muted small' }, 'It starts quietly, without a window.'),
+    h('label', { class: 'check' }, onDesktop, `Put a ${PRODUCT.name} icon on my desktop`),
+    h('p', { class: 'muted small' }, `Double-click it to open ${PRODUCT.name}, starting it first when it is not running.`),
     offers.map(offer => offer.element));
 
   // ---- save
@@ -112,7 +115,7 @@ function buildForm(status) {
       if (warning && !await askYesNo(warning.message, warning)) return;
     }
     save.disabled = true;
-    const body = { userName: name.value, startAtLogin: atLogin.checked };
+    const body = { userName: name.value, startAtLogin: atLogin.checked, desktopShortcut: onDesktop.checked };
     if (data.changed && !status.folderFromEnvironment) body.dataFolder = folder.value;
     [...offers, ...shown].forEach(part => Object.assign(body, part.answer()));
     try {

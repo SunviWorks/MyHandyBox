@@ -2,7 +2,6 @@
 # MyHandyBox - developed by Aseem Sharma
 # Starts MyHandyBox. Usage: ./start.sh   (first time: chmod +x *.sh)   If it is already running, its page is opened instead.
 cd "$(dirname "$0")/app" || exit 1
-DOWNLOAD="https://dotnet.microsoft.com/download/dotnet/10.0"
 export MYHANDYBOX_LAUNCHER=1
 # The .NET tool that runs MyHandyBox reports nothing about its use to Microsoft and does not look for updates.
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=1
@@ -53,12 +52,17 @@ if [ -z "$FAST" ]; then
     echo "MyHandyBox needs the .NET 10 SDK, and this computer does not have it."
     echo "SDKs found:"
     if command -v dotnet >/dev/null 2>&1; then dotnet --list-sdks; else echo "  none"; fi
-    echo "Get it from $DOWNLOAD"
-    if [ "$MYHANDYBOX_NO_BROWSER" != "1" ] && [ -t 0 ]; then
-      printf "Open the download page now? [y/N] "
-      read -r ANSWER
-      case "$ANSWER" in [Yy]*) open_page "$DOWNLOAD" ;; esac
-    fi
+    # A page with the direct download for this computer and what to do next (app/help).
+    case "$(uname -s),$(uname -m)" in
+      Darwin,arm64) PAGE=dotnet-mac.html ;;
+      Darwin,*) PAGE=dotnet-mac-intel.html ;;
+      MINGW*|MSYS*) PAGE=dotnet-windows.html ;;
+      *) PAGE=dotnet-linux.html ;;
+    esac
+    HELP="$(pwd)/help/$PAGE"
+    echo "How to install it: $HELP"
+    [ "$MYHANDYBOX_HIDDEN" = "1" ] || open_page "$HELP"
+    echo "After installing, run ./start.sh again."
     exit 1
   fi
 

@@ -7,6 +7,7 @@
 //   Linux    MyHandyBox.desktop   -> start-hidden.sh
 // MYHANDYBOX_DESKTOP_DIR replaces the desktop; the tests always set it, so they never touch a real one.
 
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 using System.Text;
@@ -55,18 +56,44 @@ sealed class DesktopShortcut(HostOs os, string folder, string projectDir)
             if (os == HostOs.Windows)
             {
                 if (!OperatingSystem.IsWindows()) throw new ArgumentException("A Windows shortcut can only be made on Windows.");
-                lock (OneAtATime) ShellLink.Write(ShortcutFile, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "cmd.exe"), $"/c \"\"{script}\" window\"", projectDir, key);
+                lock (OneAtATime) ShellLink.Write(ShortcutFile, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "cmd.exe"), $"/c \"\"{script}\" window\"", projectDir, key, Icon("app.ico"));
                 return;
             }
             var quoted = "'" + script.Replace("'", "'\\''") + "'";
             DataFile.WriteAllText(ShortcutFile, os == HostOs.Mac
                 ? $"#!/bin/bash\n# {Product.Name}. Written by {Product.Name} (Settings).\nexport {Product.EnvPrefix}WINDOW=1\nexec /bin/bash {quoted}\n"
-                : $"[Desktop Entry]\nType=Application\nName={Product.Name}\nExec=env {Product.EnvPrefix}WINDOW=1 bash \"{script}\"\nTerminal=false\n");
+                : $"[Desktop Entry]\nType=Application\nName={Product.Name}\nExec=env {Product.EnvPrefix}WINDOW=1 bash \"{script}\"\nIcon={Icon("app.png")}\nTerminal=false\n");
             if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(ShortcutFile, File.GetUnixFileMode(ShortcutFile) | UnixFileMode.UserExecute);
+            if (os == HostOs.Mac && OperatingSystem.IsMacOS()) SetMacIcon();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or COMException)
         {
             throw new ArgumentException($"Could not create the shortcut ({ShortcutFile}): {ex.Message} Your computer's rules may not allow it.");
+        }
+    }
+
+    string Icon(string name) => Path.Combine(projectDir, "app", "icons", name);
+
+    // A Mac keeps a file's own icon beside its contents; a tool of the system sets it. Without it the shortcut still works.
+    public static ProcessStartInfo MacIconCommand(string icon, string file)
+    {
+        var start = new ProcessStartInfo("osascript") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var argument in new[] { "-l", "JavaScript",
+            "-e", "function run(argv) { ObjC.import('AppKit'); $.NSWorkspace.sharedWorkspace.setIconForFileOptions($.NSImage.alloc.initWithContentsOfFile(argv[0]), argv[1], 0); }",
+            icon, file }) start.ArgumentList.Add(argument);
+        return start;
+    }
+
+    void SetMacIcon()
+    {
+        try
+        {
+            using var running = Process.Start(MacIconCommand(Icon("app.png"), ShortcutFile))!;
+            if (!running.WaitForExit(10_000) || running.ExitCode != 0) Console.WriteLine("  [warn] The shortcut was made, but its icon could not be set.");
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            Console.WriteLine($"  [warn] The shortcut was made, but its icon could not be set: {ex.Message}");
         }
     }
 
@@ -86,7 +113,7 @@ static class ShellLink
     const int Minimised = 7;                       // the console window of start.bat must not get in the way
     const int ControlAlt = 0x06;
 
-    public static void Write(string file, string target, string arguments, string workingFolder, string key)
+    public static void Write(string file, string target, string arguments, string workingFolder, string key, string icon)
     {
         var link = (IShellLinkW)new ShellLinkObject();
         // released at once: until then Windows keeps the file open, and Remove says it is in use
@@ -96,11 +123,12 @@ static class ShellLink
         link.SetWorkingDirectory(workingFolder);
         link.SetDescription($"{Product.Name} - {Product.Tagline}");
         link.SetShowCmd(Minimised);
+        link.SetIconLocation(icon, 0);
         link.SetHotkey(key == "" ? (short)0 : (short)(ControlAlt << 8 | key[0]));
         ((IPersistFile)link).Save(file, true);
     }
 
-    public static (string Target, string Arguments, string Key) Read(string file)
+    public static (string Target, string Arguments, string Key, string Icon) Read(string file)
     {
         var link = (IShellLinkW)new ShellLinkObject();
         using var release = new Released(link);
@@ -110,7 +138,9 @@ static class ShellLink
         link.GetPath(target, target.Capacity, IntPtr.Zero, 0);
         link.GetArguments(arguments, arguments.Capacity);
         link.GetHotkey(out var hotkey);
-        return (target.ToString(), arguments.ToString(), hotkey == 0 ? "" : ((char)(hotkey & 0xFF)).ToString());
+        var icon = new StringBuilder(1024);
+        link.GetIconLocation(icon, icon.Capacity, out _);
+        return (target.ToString(), arguments.ToString(), hotkey == 0 ? "" : ((char)(hotkey & 0xFF)).ToString(), icon.ToString());
     }
 
     sealed class Released(object com) : IDisposable

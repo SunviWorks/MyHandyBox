@@ -14,7 +14,16 @@ You do **not** need: Visual Studio, a project file, Node.js, Docker, a database,
 
 ## 2. Installing the .NET 10 SDK
 
-Download the **SDK** (not "Runtime") for your system from Microsoft's page: <https://dotnet.microsoft.com/download/dotnet/10.0>
+If it is missing, the start script opens a page with one download button for your computer (`app/help/`). Or use these direct links:
+
+| Your computer | Direct download of the newest .NET 10 SDK |
+|---|---|
+| Windows (most PCs) | <https://aka.ms/dotnet/10.0/dotnet-sdk-win-x64.exe> |
+| Windows on an ARM processor | <https://aka.ms/dotnet/10.0/dotnet-sdk-win-arm64.exe> |
+| Mac with an Apple chip (M1 or later) | <https://aka.ms/dotnet/10.0/dotnet-sdk-osx-arm64.pkg> |
+| Mac with an Intel chip | <https://aka.ms/dotnet/10.0/dotnet-sdk-osx-x64.pkg> |
+| Linux | `sudo apt-get install -y dotnet-sdk-10.0` (Ubuntu), or [Microsoft's instructions](https://learn.microsoft.com/dotnet/core/install/linux) |
+
 Install it, and open a **new** terminal window. Check with:
 
 ```
@@ -49,7 +58,7 @@ to. To switch it off, delete `fast-start.txt` and the `fast-start` folder.
 Paths in settings files need forward slashes or doubled backslashes (`C:/MyData` or `C:\\MyData`).
 Windows limits a path to about 260 characters; a very long data folder path can make MyHandyBox ask for a shorter one.
 
-**macOS.** Use Terminal. Apple Silicon and Intel Macs both work; install the SDK that matches your Mac.
+**macOS.** Use Terminal. Apple Silicon and Intel Macs both work; install the SDK that matches your Mac. If `./start.sh` says "permission denied", run `bash start.sh`, or `chmod +x *.sh` once. After installing .NET, open a new terminal window.
 
 **Linux.** Tested on Ubuntu. Opening a file or folder uses `xdg-open`.
 
