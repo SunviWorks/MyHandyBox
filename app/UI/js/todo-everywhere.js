@@ -198,6 +198,8 @@ function notificationChoice(status) {
 const reminders = { shown: null, announced: new Set(), notify: true };       // what the card shows now, and what was already notified from this page
 
 function showCount(count) {
+  // in the title too, so the tab and the taskbar button say it while the person is elsewhere (not the small window: its title finds it)
+  if (document.body.dataset.reminderWindow === undefined) document.title = (count ? `(${count}) ` : '') + document.title.replace(/^\(\d+\) /, '');
   for (const link of document.querySelectorAll('.topbar .nav a[href="/todo.html"], .app-menu .menu-link[href="/todo.html"]')) {
     if (count) link.dataset.count = count;
     else delete link.dataset.count;
@@ -286,8 +288,10 @@ async function drawReminders(reply) {
 }
 
 async function checkReminders() {
-  // a page nobody is looking at says so, and the server opens its own window, on top
-  const reply = await api(`/api/todo/due${document.visibilityState === 'hidden' ? '?away=1' : ''}`);
+  // A page nobody is looking at says so: it may then send a notification, and the server opens its own window, on top. A page
+  // can count as visible while the person works in another program, so having the keyboard is asked too.
+  const away = document.visibilityState === 'hidden' || !document.hasFocus();
+  const reply = await api(`/api/todo/due${away ? '?away=1' : ''}`);
   reminders.notify = reply.notify;
   showCount(reply.count);
   notify(reply);
@@ -301,5 +305,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const poll = async () => { await check(); setTimeout(poll, REMINDER_POLL_MS); };
   document.addEventListener('todo-changed', check);
   document.addEventListener('visibilitychange', check);
+  window.addEventListener('blur', check);
+  window.addEventListener('focus', check);
   void poll();
 });

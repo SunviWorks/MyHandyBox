@@ -11,6 +11,7 @@
 // renderMarkdown(source, options) - options are used by Quick Notes, which owns its pictures:
 //   image(src, alt)        returns the element to show for ![alt](src); without it a picture shows as [alt]
 //   onCheck(line, checked) makes the checklist boxes clickable; line = 0-based line of the item in `source`
+//   breaks: true           one Enter shows as a new line (notes); without it the lines of a paragraph are joined
 
 let markdownOptions = null;        // set while a call with options is running (inline() has no way to be passed them)
 
@@ -56,7 +57,7 @@ function renderBlocks(source) {
       while (i < lines.length && /^\s*>/.test(lines[i])) quoted.push(lines[i++].replace(/^\s*>\s?/, ''));
       // Line numbers inside a quote are not the note's, so its checklist boxes are not clickable.
       const saved = markdownOptions;
-      markdownOptions = saved && { image: saved.image };
+      markdownOptions = saved && { image: saved.image, breaks: saved.breaks };
       try { root.append(h('blockquote', {}, renderBlocks(quoted.join('\n')))); }
       finally { markdownOptions = saved; }
       continue;
@@ -67,9 +68,19 @@ function renderBlocks(source) {
     // A paragraph: lines up to a blank line or the start of another kind of block.
     const paragraph = [];
     while (i < lines.length && lines[i].trim() !== '' && (paragraph.length === 0 || !startsBlock(lines, i))) paragraph.push(lines[i++].trim());
-    root.append(h('p', {}, ...inline(paragraph.join(' '))));
+    root.append(markdownOptions?.breaks ? withBreaks(h('p', {}, ...inline(paragraph.join('\n')))) : h('p', {}, ...inline(paragraph.join(' '))));
   }
   return root;
+}
+
+// The new lines left in the text of an element, also inside bold or a link, become line breaks.
+function withBreaks(element) {
+  for (const node of [...element.childNodes]) {
+    if (node.nodeType === 1 && node.tagName !== 'CODE') withBreaks(node);
+    else if (node.nodeType === 3 && node.textContent.includes('\n'))
+      node.replaceWith(...node.textContent.split('\n').flatMap((part, i) => i ? [h('br'), part] : [part]));
+  }
+  return element;
 }
 
 const LIST_ITEM = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
@@ -82,6 +93,10 @@ function startsBlock(lines, i) {
 }
 
 // ---- lists (nested lists are found by their deeper indent) ----
+// Bullets, numbers and checklist items are different lists, also when they follow each other: one list for all of them
+// would be drawn as whatever the first one is, and a checklist hides the bullets and numbers.
+const listKind = item => /\d/.test(item[2]) ? 'numbers' : /^\[[ xX]\]\s/.test(item[3]) ? 'checks' : 'bullets';
+
 function parseList(lines, start, parent) {
   const first = lines[start].match(LIST_ITEM);
   const baseIndent = first[1].length;
@@ -101,6 +116,7 @@ function parseList(lines, start, parent) {
 
     const item = lines[i].match(LIST_ITEM);
     if (!item || item[1].length < baseIndent) break;
+    if (item[1].length === baseIndent && listKind(item) !== listKind(first)) break;
 
     if (item[1].length > baseIndent) {                    // a nested list belongs to the item above
       if (!list.lastElementChild) break;
@@ -169,7 +185,7 @@ function inline(text) {
   let last = 0;
   // A fresh expression for every call: it remembers its position, and inline() calls itself for
   // text inside **bold** or [links](...), which must not disturb the position of the outer call.
-  const pattern = new RegExp(INLINE.source, 'g');
+  const pattern = new RegExp(INLINE.source, 'gs');      // s: a pair of marks may be on two lines of a paragraph
 
   for (let m; (m = pattern.exec(text));) {
     if (m.index > last) nodes.push(text.slice(last, m.index));

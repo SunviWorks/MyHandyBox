@@ -13,7 +13,10 @@ PID=""
 # myhandybox.run. Without that file (a copy started by an older version) it must be called Program.
 is_ours() {
   [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null || return 1
-  local want exe
+  local want exe folder
+  # the third line is the folder it was started from: files copied along with a folder must not make that program ours
+  folder="$(sed -n 3p "$RUN_FILE" 2>/dev/null | tr -d '\r')"
+  [ -z "$folder" ] || [ "$folder" = "$DIR" ] || [ "$folder" -ef "$DIR" ] || return 1
   want="$(sed -n 2p "$RUN_FILE" 2>/dev/null | tr -d '\r')"
   if [ -z "$want" ]; then
     case "$(ps -p "$PID" -o comm= 2>/dev/null)" in *Program*) return 0 ;; *) return 1 ;; esac

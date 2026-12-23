@@ -53,7 +53,7 @@ While the file `fast-start.txt` is in the MyHandyBox folder (it is, unless you d
 itself once, in the folder `fast-start`, and starts from it. It prepares a new one after an update. This needs a folder you can write
 to. To switch it off, delete `fast-start.txt` and the `fast-start` folder.
 
-Keep the folder somewhere it can stay, such as Documents, not Downloads: the desktop icon and start at login point to it.
+Keep the folder somewhere it can stay, such as your user folder (`C:\Users\<you>\MyHandyBox`, `/Users/<you>/MyHandyBox` or `/home/<you>/MyHandyBox`), not Downloads: the desktop icon and start at login point to it.
 
 **Windows.** `start.bat` works in a plain Command Prompt and needs neither PowerShell nor VBScript.
 "Could not copy ... being used by another process" means an older copy is still running: stop it first (`stop.bat`).
@@ -83,6 +83,7 @@ set `"keepLogFile": true` in `app/myhandybox.settings.json`, start MyHandyBox ag
 |---|---|---|
 | "The .NET 10 SDK is required but 'dotnet' was not found" | The SDK is not installed, or the terminal was opened before | Install it, open a **new** terminal |
 | `dotnet run` complains about the SDK version | The SDK is older than 10.0.100 | Install the .NET 10 SDK |
+| "MyHandyBox is already running from another folder" | A second copy was started | Open the running one; to switch, **☰ > Quit** there and start the other again |
 | "Could not start on port 8775" | Already running, or another program uses the port | Run `stop.bat` / `./stop.sh`, or choose another port |
 | "... is still inside the zip file" | The start file was run without extracting the zip | Right-click the zip, **Extract All**, and start it from the new folder |
 | The page says setup is needed | The Welcome page was not finished | Finish it (your name and a data folder) |

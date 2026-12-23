@@ -21,6 +21,14 @@ development tools. It is published under the SunviWorks brand.
 - **To-Do.** Type what you need to do and press Enter. Add a reminder if you want one, once or repeating: see [To-Do and reminders](#to-do-and-reminders).
 - **Search.** One search box (press **Ctrl+K**, or **⌘+K** on a Mac) finds your bookmarks, notes and to-dos.
 
+## Handy to know while working
+
+- **Notes:** one Enter is a new line in Preview. The title and toolbar stay at the top of a long note, **Pin** and **Copy** at the bottom.
+- **Bookmarks:** **Export** saves the ticked bookmarks, or all that are shown when none is ticked. **🗑 Delete** removes the ticked ones together, with one **Undo**.
+- The browser tab shows how many reminders are due.
+- **☰ > About** shows which folder is running, in amber when it is under Downloads.
+- The Bookmarks heading and its buttons stay in view while you scroll.
+
 ## To-Do and reminders
 
 Type what you need to do and press **Enter**. For a reminder, first choose **In 30 min**, **In 2 hours**, **Tomorrow 9:00**, **Next week** or
@@ -33,7 +41,7 @@ When a reminder is due:
 | Where you are | What you see |
 |---|---|
 | Looking at MyHandyBox | A card at the bottom right of the page, with **Done**, **Snooze** and **✕** |
-| Anywhere else, with MyHandyBox running | A small window at the bottom right, on top of your other windows (on macOS and Linux a browser tab) |
+| Anywhere else (another program or tab), with MyHandyBox running | A small window at the bottom right, on top of your other windows (on macOS and Linux a browser tab) |
 | MyHandyBox not running (also after **Quit**), or the computer off or asleep | Nothing at that moment. You are told when it next starts |
 
 - To be reminded also after you switch your computer on, turn on **Start MyHandyBox when I log in to this computer** (the Welcome page offers it, and it is in **☰ > Settings**).
@@ -76,7 +84,7 @@ MyHandyBox needs nothing else. Details: [docs/03-prerequisites.md](docs/03-prere
 
 ## Start it
 
-1. **Extract the zip** (Windows: right-click it, **Extract All**). Then move the folder somewhere you will keep it, such as **Documents**, not Downloads.
+1. **Extract the zip** (Windows: right-click it, **Extract All**). Then move the folder somewhere you will keep it, not Downloads: your user folder is a good place, such as `C:\Users\<you>\MyHandyBox` (Windows), `/Users/<you>/MyHandyBox` (macOS) or `/home/<you>/MyHandyBox` (Linux).
 2. **Windows:** double-click **`start-hidden.bat`**. **macOS and Linux:** open a terminal in the folder and run **`./start-hidden.sh`**
    (if it says "permission denied", run `chmod +x *.sh` once).
 3. Your browser opens MyHandyBox at **<http://127.0.0.1:8775>**. The first start takes a little longer, because the program is being prepared.
@@ -130,6 +138,7 @@ More: [docs/02-secret-management.md](docs/02-secret-management.md) and [docs/04-
 | What you see | What to do |
 |---|---|
 | "The .NET 10 SDK is required" | Install the .NET 10 SDK, then open a **new** window and start again. |
+| "MyHandyBox is already running from another folder" | You started a second copy. Open the running one; to switch, choose **☰ > Quit** there and start the other again. |
 | "Could not start on port 8775" | MyHandyBox may already be running (open <http://127.0.0.1:8775>), or another program uses that port. Stop it with `stop.bat` / `./stop.sh`, or choose another port in **Settings > Data & network**. |
 | The page says it has stopped | Start it again with `start-hidden.bat` / `./start-hidden.sh`. |
 | Something is wrong after moving the folder to another computer, or you just want a clean start | Stop MyHandyBox, delete the `fast-start` folder and start again. It is prepared again; nothing of yours is in it. |

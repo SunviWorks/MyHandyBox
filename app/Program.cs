@@ -86,6 +86,12 @@ var server = new WebServer(port, services, stop.Cancel, restart);
 
 if (!server.TryStart(out var startError))
 {
+    if (OtherCopy.Running(port) is { } running)
+    {
+        if (!OtherCopy.IsThisFolder(running)) OtherCopy.Tell(running, server.Url);
+        else Console.Error.WriteLine($"{Product.Name} is already running at {server.Url}.");
+        return 1;
+    }
     Console.Error.WriteLine($"Could not start on port {port}: {startError}");
     Console.Error.WriteLine($"Is {Product.Name} already running? Run stop.bat / stop.sh, or change \"port\" (now from {portSource}) to another number.");
     return 1;
@@ -93,7 +99,8 @@ if (!server.TryStart(out var startError))
 
 // stop.bat / stop.sh find this process through the pid file.
 File.WriteAllText(Paths.PidFile, Environment.ProcessId.ToString());
-File.WriteAllLines(Paths.RunFile, new[] { server.Url, Environment.ProcessPath ?? "" });
+File.WriteAllLines(Paths.RunFile, new[] { server.Url, Environment.ProcessPath ?? "", Paths.RootDir });
+OtherCopy.Remember(port);
 
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
 using var sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, c => { c.Cancel = true; stop.Cancel(); });
@@ -120,5 +127,6 @@ await server.RunAsync(stop.Token);
 
 File.Delete(Paths.PidFile);
 File.Delete(Paths.RunFile);
+OtherCopy.Forget(port);
 Console.WriteLine($"{Product.Name} stopped.");
 return exitCode;

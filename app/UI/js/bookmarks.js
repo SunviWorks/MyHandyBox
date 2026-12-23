@@ -51,7 +51,8 @@ $('import-button').addEventListener('click', () => $('import-file').click());
 $('import-file').addEventListener('change', importBookmarks);
 $('select-all').addEventListener('change', selectAllShown);
 $('open-selected').addEventListener('click', openSelected);
-$('export-selected').addEventListener('click', exportSelected);
+$('delete-selected').addEventListener('click', deleteSelected);
+$('export-button').addEventListener('click', exportSelected);
 $('clear-selected').addEventListener('click', () => { selected.clear(); render(); });
 $('new-button').addEventListener('click', async () => { if (await editBookmark()) await load(); });
 
@@ -310,7 +311,33 @@ async function remove(b) {
   } catch (error) { showError(error.message); }
 }
 
-// ---- Ticked bookmarks: open all their links in new tabs, or export them.
+// Every ticked one, the same way: no question, and one Undo for all of them. One that cannot be deleted does not stop the rest.
+async function deleteSelected() {
+  const picked = shown.filter(b => selected.has(b.id));
+  if (!picked.length) return;
+  const button = $('delete-selected'), gone = [], failed = [];
+  button.disabled = true;                                          // a second click would delete what is already on its way
+  try {
+    for (const b of picked) {
+      try { await api('/api/bookmarks/delete', { id: b.id }); gone.push(b); selected.delete(b.id); }
+      catch (error) { failed.push(error.message); }
+    }
+    await load();
+  } catch (error) { failed.push(error.message); }
+  finally { button.disabled = false; }
+  if (gone.length) showToast(`Deleted ${gone.length} bookmark${gone.length === 1 ? '' : 's'}.`, {
+    actionLabel: 'Undo', ms: 10000,
+    onAction: async () => {
+      try {
+        for (const b of gone) await api('/api/bookmarks/restore', { id: b.id });
+      } catch (error) { showError(error.message); }
+      await load().catch(error => showError(error.message));
+    },
+  });
+  if (failed.length) showError(`${failed.length} could not be deleted: ${failed[0]}`);
+}
+
+// ---- Ticked bookmarks: open all their links in new tabs.
 
 // The links a bookmark has (text-only values are not links).
 const linksOf = b => [...new Set(b.values.map(v => webAddress(readable(v))).filter(Boolean))];
@@ -318,7 +345,7 @@ const linksOf = b => [...new Set(b.values.map(v => webAddress(readable(v))).filt
 function selectBox(b) {
   return h('input', {
     type: 'checkbox', class: 'bm-select', checked: selected.has(b.id),
-    title: 'Tick to open or export together with other bookmarks',
+    title: 'Tick to open, export or delete together with other bookmarks',
     'aria-label': `Select ${b.name}`,
     onchange: e => { if (e.currentTarget.checked) selected.add(b.id); else selected.delete(b.id); updateSelectBar(); },
   });
@@ -345,7 +372,7 @@ function openSelected() {
   openTabs([...new Set(shown.filter(b => selected.has(b.id)).flatMap(linksOf))].map(url => ({ url, name: url })));
 }
 
-// ---- Export the ticked bookmarks, and import: a browser's bookmarks.html or a .json file made with Export. Reading the files is in
+// ---- Export the ticked bookmarks (or all shown), and import: a browser's bookmarks.html or a .json file made with Export. Reading the files is in
 // bookmarks-pure.js. What is already here is skipped (never duplicated), and nothing is added before the person says yes.
 
 const today = () => {
@@ -354,7 +381,9 @@ const today = () => {
 };
 
 async function exportSelected() {
-  const picked = shown.filter(b => selected.has(b.id));
+  const ticked = shown.filter(b => selected.has(b.id));
+  const picked = ticked.length ? ticked : shown;                   // nothing ticked: everything that is shown
+  if (!picked.length) return showToast('There are no bookmarks to export.');
   const plain = () => downloadText(bookmarksToJson(picked), `bookmarks-export-${today()}.json`);
   if (!picked.some(hasSecret)) return plain();
   await askHowToExport(picked, plain);

@@ -13,7 +13,9 @@ partial class WebServer
         switch (route)
         {
             case "GET /api/shortcut":
-                await SendJsonAsync(response, new { exists = shortcut.Exists, key = shortcut.Key, keysWork = OperatingSystem.IsWindows() });
+                await SendJsonAsync(response, new { exists = shortcut.Exists, key = shortcut.Key, keysWork = OperatingSystem.IsWindows(),
+                    inDownloads = Setup.IsInDownloads(Paths.RootDir, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
+                    moveTo = Setup.MoveTarget(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)) });
                 return true;
 
             case "POST /api/shortcut":

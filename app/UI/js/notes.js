@@ -190,8 +190,7 @@ function showEditor() {
     h('div', { class: 'note-foot' },
       h('span', { class: 'muted small', title: 'Notes and pictures are not stored encrypted.' + (secretPlaces().length ? ` Keep passwords and secrets in ${secretPlaces().join(' or ')}.` : '') },
         source.footer ?? 'Not encrypted: keep secrets out of notes.'),
-      EMBED ? null : ui.pin, EMBED ? null : ui.actions, ui.copy, source.canClean === false ? null : ui.clean,
-      EMBED ? null : iconButton('🗑', 'Delete this note (you can undo)', deleteNote, 'danger')));
+      EMBED ? null : ui.pin, EMBED ? null : ui.actions, ui.copy, source.canClean === false ? null : ui.clean));
   setMode(mode);
   showPin();
   saved = snapshot();
@@ -239,7 +238,7 @@ function setMode(next) {
 
 function renderPreview(scrollToMatch = false) {
   const text = ui.text.value;
-  ui.preview.replaceChildren(text.trim() ? (source.plainPreview?.() ? h('pre', { class: 'plain-docs' }, text) : renderMarkdown(text, { image: noteImage, onCheck: toggleCheck }))
+  ui.preview.replaceChildren(text.trim() ? (source.plainPreview?.() ? h('pre', { class: 'plain-docs' }, text) : renderMarkdown(text, { image: noteImage, onCheck: toggleCheck, breaks: !source.wrappedText }))
     : h('p', { class: 'muted' }, source.emptyPreview ?? 'Nothing written yet. Choose Write to start.'));
   for (const block of ui.preview.querySelectorAll('pre:not(.plain-docs)')) {        // every code block gets a one-click Copy
     const copy = h('button', { class: 'copy-code', type: 'button', title: 'Copy this code', onclick: () => copyText(block.textContent, copy) }, 'Copy');
@@ -447,6 +446,7 @@ window.addEventListener('beforeunload', event => {
 function pasted(event) {
   const box = ui.text, url = event.clipboardData.getData('text/plain').trim();
   if (box.selectionStart === box.selectionEnd || !/^(https?:\/\/|www\.)\S+$/i.test(url)) return;
+  if (box.value.slice(0, box.selectionStart).endsWith('](')) return;      // the address of a link is selected (the Link button): just fill it in
   event.preventDefault();
   const { selectionStart: a, selectionEnd: b } = box;
   replaceRange(a, b, `[${box.value.slice(a, b)}](${url})`);
@@ -542,6 +542,18 @@ function beforeTextInput(event) {
   lastEditAt = now;
 }
 
+// A format chosen at the end of the note after a pause starts a new entry, as typing there would, so the date goes in FIRST:
+// added by the typing that follows, it would push the text out of the heading or list. A line that already has words is only
+// being formatted (wholeLine: headings and lists), and so is a selection: neither gets a date.
+function stampFirst({ wholeLine = false } = {}) {
+  const box = ui.text, at = box.selectionStart, now = Date.now(), paused = now - lastEditAt >= stampPauseMs;
+  lastEditAt = now;
+  if (!stampAuto || !paused || at !== box.selectionEnd || at < box.value.trimEnd().length) return;
+  if (wholeLine && box.value.slice(box.value.lastIndexOf('\n', at - 1) + 1, at).trim() !== '') return;
+  box.setSelectionRange(box.value.length, box.value.length);
+  addStamp();
+}
+
 function insertText(text, { onOwnLine = false } = {}) {
   const box = ui.text, at = box.selectionEnd, before = box.value.slice(0, at);
   const lead = onOwnLine && before !== '' && !before.endsWith('\n') ? '\n' : '';
@@ -550,6 +562,7 @@ function insertText(text, { onOwnLine = false } = {}) {
 
 // **bold**, *italic*, ... around the selection; used again on the same selection it takes the marks off.
 function wrap(open, close = open, sample = 'text') {
+  stampFirst();
   const box = ui.text, { selectionStart: a, selectionEnd: b, value } = box;
   const chosen = value.slice(a, b);
   if (chosen.startsWith(open) && chosen.endsWith(close) && chosen.length >= open.length + close.length) {
@@ -564,6 +577,7 @@ function wrap(open, close = open, sample = 'text') {
 
 // A prefix on every selected line (headings, lists). It replaces another prefix of the same family; used again, it removes it.
 function linePrefix(prefix, family) {
+  stampFirst({ wholeLine: true });
   const box = ui.text, { value } = box;
   const start = value.lastIndexOf('\n', box.selectionStart - 1) + 1;
   let end = value.indexOf('\n', box.selectionEnd);
@@ -574,12 +588,18 @@ function linePrefix(prefix, family) {
     const plain = line.replace(family, '');
     return all ? plain : (prefix === '1. ' ? `${i + 1}. ` : prefix) + plain;
   }).join('\n');
-  replaceRange(start, end, result, start, start + result.length);
+  // The cursor (or selection) stays on the same words: selecting the changed lines would make the next key press overwrite them.
+  const { selectionStart: a, selectionEnd: b } = box;
+  const firstMoved = result.split('\n')[0].length - lines[0].length, allMoved = result.length - (end - start);
+  const from = Math.max(start, a + firstMoved);
+  const to = a === b ? from : Math.max(from, b + (lines.length > 1 ? allMoved : firstMoved));
+  replaceRange(start, end, result, from, to);
 }
 
 const HEADING = /^#{1,6}\s+/, BULLET = /^[-*+]\s+(\[[ xX]\]\s+)?/, NUMBER = /^\d+[.)]\s+/, TASK_OR_BULLET = /^[-*+]\s+(\[[ xX]\]\s+)?/;
 
 function codeBlock() {
+  stampFirst();
   const box = ui.text, { selectionStart: a, selectionEnd: b, value } = box;
   const chosen = value.slice(a, b) || 'code';
   const lead = a > 0 && value[a - 1] !== '\n' ? '\n' : '';
@@ -587,6 +607,7 @@ function codeBlock() {
 }
 
 function insertLink() {
+  stampFirst();
   const box = ui.text, { selectionStart: a, selectionEnd: b, value } = box;
   const label = value.slice(a, b) || 'link text';
   const url = /^https?:\/\//i.test(label) ? label : 'https://';
@@ -603,6 +624,7 @@ const ICONS = {
   bullets: [['M3 5h2M3 10h2M3 15h2', 2], ['M8 5h9M8 10h9M8 15h9', 2]],
   numbers: [[digitPixels(1, 1) + digitPixels(2, 7) + digitPixels(3, 13), 1], ['M8 4h9M8 10h9M8 16h9', 2]],
   checklist: [['M3 3h5v5h-5zM3 12h5v5h-5z', 2], ['M4 5.5l1.5 1.5l3-3.5', 1], ['M12 5h6M12 14h6', 2]],
+  link: [['M8.5 11.5l3-3', 2], ['M9 6l2-2a3.5 3.5 0 0 1 5 5l-2 2M11 14l-2 2a3.5 3.5 0 0 1-5-5l2-2', 2]],
   picture: [['M2 3h16v14h-16z', 2], ['M5 6h2', 2], ['M3 15l4-4l3 3l2-2l5 5', 1.5]],
   clock: [['M10 2a8 8 0 1 0 0 16a8 8 0 1 0 0-16', 2], ['M10 5v5l3 2', 2]],
 };
@@ -645,7 +667,7 @@ function toolbar() {
     button(icon('bullets'), 'Bulleted list', () => linePrefix('- ', BULLET)),
     button(icon('numbers'), 'Numbered list', () => linePrefix('1. ', NUMBER)),
     button(icon('checklist'), 'Checklist', () => linePrefix('- [ ] ', TASK_OR_BULLET)),
-    button('🔗', `Link (${key}K)`, insertLink),
+    button(icon('link'), `Link (${key}K)`, insertLink),
     source.pictures === false ? null : [h('span', { class: 'tb-sep' }),
       button(icon('picture'), 'Add a picture (or just paste or drop one anywhere on this page)', () => ui.picker.click()),      // icon only: the toolbar fits on one row
       button(icon('clock'), 'Add a divider and the current date and time at the end of the note', addStamp)]);

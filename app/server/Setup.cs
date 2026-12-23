@@ -34,6 +34,7 @@ static class Setup
             ["desktopShortcut"] = DesktopShortcut.ForThisComputer().Exists,
             ["canPin"] = OperatingSystem.IsWindows(),
             ["inDownloads"] = IsInDownloads(Paths.RootDir, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
+            ["moveTo"] = MoveTarget(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
             ["userName"] = AppSettings.UserName,
             ["suggestedName"] = SuggestedName(),
             ["minNameLength"] = AppSettings.MinNameLength, ["maxNameLength"] = AppSettings.MaxNameLength,
@@ -128,6 +129,10 @@ static class Setup
         if (wanted.GetBoolean()) shortcut.Create("");
         else shortcut.Remove();
     }
+
+    // Where a copy run from Downloads is told to move: a folder of the product's name in the user folder. It is the same kind of
+    // place on Windows, macOS and Linux, is not synced away like Documents often is, and only that account can change it.
+    internal static string MoveTarget(string home) => Path.Combine(home, Product.Name);
 
     // People tidy Downloads away, so the Welcome page suggests moving a copy that runs from there. A moved Downloads folder is not known.
     internal static bool IsInDownloads(string folder, string home)

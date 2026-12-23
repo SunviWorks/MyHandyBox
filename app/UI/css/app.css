@@ -52,6 +52,8 @@ button { font: inherit; cursor: pointer; }
 .btn:hover { background: light-dark(#f2f5fa, #1c2a41); }
 .btn.primary { background: var(--blue-solid); border-color: var(--blue-solid); color: #fff; }
 .btn.danger { background: var(--write-solid); border-color: var(--write-solid); color: #fff; }
+.danger-text, .btn.danger-text { color: var(--write); }
+.btn.danger-text:hover { background: var(--write-bg); }
 .btn.small { padding: 3px 9px; font-size: 12px; }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 .link { border: 0; background: none; color: var(--blue); padding: 0; font-size: 13px; }
@@ -267,6 +269,9 @@ dialog.bm-dialog form { display: flex; flex-direction: column; min-height: 0; ga
 /* bookmarks: sticky toolbar, segmented controls, table and grouped views */
 .sticky-top { position: sticky; top: 0; z-index: 30; }
 .sticky-bar { position: sticky; top: var(--topbar); z-index: 20; background: var(--bg, light-dark(#f4f6fa, #1c283e)); padding: 8px 0 2px; border-bottom: 1px solid var(--line); }
+.sticky-head { margin-bottom: 12px; }                                        /* page heading and filter bar as one */
+.sticky-head .bm-toolbar { margin-bottom: 0; }
+@media (max-height: 399px) { .sticky-head { position: static; } }              /* a very low window keeps its room for the list */
 .bm-toolbar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; }
 .bm-toolbar-row .spacer { flex: 1; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: light-dark(#fff, #1a202c); }
@@ -340,7 +345,7 @@ dialog.bm-dialog form { display: flex; flex-direction: column; min-height: 0; ga
 .note-preview { min-height: 52vh; padding: 4px 6px; overflow-wrap: anywhere; }
 .note-preview .markdown { background: none; padding: 0; margin: 0; max-height: none; font-size: 15px; }
 .note-img { display: block; max-width: 100%; max-height: 480px; margin: 6px 0; border: 1px solid var(--line); border-radius: 8px; cursor: zoom-in; }
-.note-foot { display: flex; align-items: center; gap: 12px; }
+.note-foot { display: flex; align-items: center; gap: 12px; position: sticky; bottom: 0; z-index: 5; background: var(--card); padding: 8px 0; border-top: 1px solid var(--line); }   /* Pin, Copy ... stay in reach in a long note */
 .note-foot .spacer { flex: 1; }
 .markdown mark { background: light-dark(#fff1a8, #5d5428); padding: 0 2px; border-radius: 3px; }
 .markdown ul.task-list { list-style: none; padding-left: 4px; }
@@ -498,6 +503,11 @@ label.tb-title { cursor: pointer; }
 .app-menu .menu-item { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
 .app-menu .menu-label { max-width: 100%; overflow-wrap: anywhere; border-bottom: 1px solid var(--line); margin-bottom: 4px; padding-bottom: 7px; }
 .about-dialog .about-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.about-folder { margin: 0 0 10px; }
+.about-folder > * { overflow-wrap: anywhere; }
+.about-folder code, .about-folder span.warn-text { display: block; width: fit-content; max-width: 100%; margin-top: 2px; }
+.about-folder code.about-path { font: italic 12px ui-monospace, Consolas, monospace; color: var(--muted); }      /* as the folder in the home page's footer */
+.about-folder code.about-path.warn-text { color: light-dark(#9a6400, #f4ca7b); }
 .app-menu .menu-item:disabled { opacity: .5; cursor: default; background: none; }
 
 /* ---------- Settings page ---------- */
@@ -670,3 +680,4 @@ footer code { overflow-wrap: anywhere; }
 .type-icon { flex: none; width: 1.5em; text-align: center; }
 .qs-types { margin-top: 8px; }
 .qs-row.opened .qs-name, .qs-row.opened .type-icon { opacity: .5; }
+

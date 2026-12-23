@@ -453,7 +453,11 @@ function fitPageLinks(bar, links, copies, pages) {
       h('p', { class: 'about-text' }, `${PRODUCT.name} - ${product.tagline ?? ''}\nVersion ${product.version ?? ''}\nBy ${product.publisher ?? ''}, created by ${product.developer ?? ''}\n`,
         product.supportEmail ? h('a', { href: `mailto:${product.supportEmail}` }, product.supportEmail) : '', '\n',
         product.linkedIn ? h('a', { href: product.linkedIn, target: '_blank', rel: 'noopener noreferrer' }, `LinkedIn: ${product.developer ?? ''}`) : '',
-        `\n\nData folder: ${info.dataFolder ?? '(not chosen yet)'}\nPort: ${info.port ?? ''}\n.NET ${info.version ?? ''}`),
+        `\n`),
+      h('p', { class: 'about-folder' }, h('b', {}, 'Data folder:'), ' ', h('code', { class: 'about-path' }, info.dataFolder ?? '(not chosen yet)')),
+      h('p', { class: 'about-folder' }, h('b', {}, 'Program folder:'), ' ', h('code', { class: `about-path${info.inDownloads ? ' warn-text' : ''}` }, info.appFolder ?? ''),
+        info.inDownloads ? h('span', { class: 'warn-text' }, 'In Downloads, which people often clear out.') : null),
+      h('p', { class: 'about-text' }, `Port: ${info.port ?? ''}\n.NET ${info.version ?? ''}`),
       h('div', { class: 'buttons' }, h('button', { class: 'btn primary', value: 'ok' }, 'OK'))));
     dialog.dataset.noGuard = '1';
     dialog.addEventListener('close', () => dialog.remove());

@@ -23,36 +23,40 @@
   </header>
 
   <main class="wide-page">
-    <div class="page-head">
-      <div>
-        <h1>Bookmarks</h1>
-        <p id="bm-intro" class="muted small"></p>
+    <!-- the heading with its buttons, and the filter bar, stay in view together -->
+    <div class="sticky-bar sticky-head">
+      <div class="page-head">
+        <div>
+          <h1>Bookmarks</h1>
+          <p id="bm-intro" class="muted small"></p>
+        </div>
+        <div class="head-actions">
+          <button id="export-button" class="btn" title="Save bookmarks to a file: the ticked ones, or all that are shown">⬇ Export</button>
+          <button id="import-button" class="btn" title="Bring in bookmarks: the bookmarks.html file a browser exports (folders become tags), or a file made with Export here. What you already have is skipped.">⬆ Import</button>
+          <button id="new-button" class="btn primary" title="Add a bookmark (Alt+N)">＋ New bookmark</button>
+          <input id="import-file" type="file" accept=".html,.htm,.json,.sunviworks-bookmarks,text/html,application/json" hidden>
+        </div>
       </div>
-      <div class="head-actions">
-        <button id="import-button" class="btn" title="Bring in bookmarks: the bookmarks.html file a browser exports (folders become tags), or a file made with Export here. What you already have is skipped.">⬆ Import</button>
-        <button id="new-button" class="btn primary" title="Add a bookmark (Alt+N)">＋ New bookmark</button>
-        <input id="import-file" type="file" accept=".html,.htm,.json,.sunviworks-bookmarks,text/html,application/json" hidden>
-      </div>
-    </div>
 
-    <div class="bm-toolbar sticky-bar">
-      <div class="bm-toolbar-row">
-        <div class="tb-group"><span class="tb-title">Show</span><div id="kind-filter" class="seg"></div></div>
-        <div class="tb-group"><span class="tb-title">View</span><div id="view-switch" class="seg"></div></div>
-        <div class="tb-group"><label class="tb-title" for="sort">Sort</label><select id="sort" class="sort-box"><option value="name">A–Z</option><option value="updated">Recently updated</option><option value="added">Recently added</option></select></div>
-        <span class="spacer"></span>
-        <label class="check small select-all" title="Tick (or untick) every shown bookmark"><input id="select-all" type="checkbox"> Select all</label>
-        <span id="count" class="muted small"></span>
-      </div>
-      <div id="select-bar" class="select-bar" hidden>
-        <span id="select-bar-text"></span>
-        <button id="open-selected" class="btn primary small" title="Open every link of the ticked bookmarks, each in its own new tab. Text-only values are skipped.">↗ Open</button>
-        <button id="export-selected" class="btn small" title="Save the ticked bookmarks to a file, to share them or keep a copy. Import reads it back.">⬇ Export</button>
-        <button id="clear-selected" class="btn small">Clear</button>
-      </div>
-      <div class="bm-tagrow">
-        <div id="tag-chips" class="chips"></div>
-        <select id="when" class="sort-box" aria-label="Filter by date"><option value="">Any date</option><optgroup label="Updated"><option value="updated:1">Updated today</option><option value="updated:7">Updated in the last 7 days</option><option value="updated:30">Updated in the last 30 days</option></optgroup><optgroup label="Created"><option value="created:1">Created today</option><option value="created:7">Created in the last 7 days</option><option value="created:30">Created in the last 30 days</option></optgroup></select>
+      <div class="bm-toolbar">
+        <div class="bm-toolbar-row">
+          <div class="tb-group"><span class="tb-title">Show</span><div id="kind-filter" class="seg"></div></div>
+          <div class="tb-group"><span class="tb-title">View</span><div id="view-switch" class="seg"></div></div>
+          <div class="tb-group"><label class="tb-title" for="sort">Sort</label><select id="sort" class="sort-box"><option value="name">A–Z</option><option value="updated">Recently updated</option><option value="added">Recently added</option></select></div>
+          <span class="spacer"></span>
+          <label class="check small select-all" title="Tick (or untick) every shown bookmark"><input id="select-all" type="checkbox"> Select all</label>
+          <span id="count" class="muted small"></span>
+        </div>
+        <div id="select-bar" class="select-bar" hidden>
+          <span id="select-bar-text"></span>
+          <button id="open-selected" class="btn primary small" title="Open every link of the ticked bookmarks, each in its own new tab. Text-only values are skipped.">↗ Open</button>
+          <button id="delete-selected" class="btn small danger-text" title="Delete the ticked bookmarks. One Undo brings them all back.">🗑 Delete</button>
+          <button id="clear-selected" class="btn small">Clear</button>
+        </div>
+        <div class="bm-tagrow">
+          <div id="tag-chips" class="chips"></div>
+          <select id="when" class="sort-box" aria-label="Filter by date"><option value="">Any date</option><optgroup label="Updated"><option value="updated:1">Updated today</option><option value="updated:7">Updated in the last 7 days</option><option value="updated:30">Updated in the last 30 days</option></optgroup><optgroup label="Created"><option value="created:1">Created today</option><option value="created:7">Created in the last 7 days</option><option value="created:30">Created in the last 30 days</option></optgroup></select>
+        </div>
       </div>
     </div>
     <div id="list" class="bm-grid"></div>

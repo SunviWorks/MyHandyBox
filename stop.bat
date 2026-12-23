@@ -24,9 +24,14 @@ chcp 65001 >nul
 set "DP_PROGRAM="
 for /f "usebackq skip=1 delims=" %%p in ("%DP_RUNFILE%") do if not defined DP_PROGRAM set "DP_PROGRAM=%%p"
 if not defined DP_PROGRAM goto decided
+rem The third line is the folder it was started from: files copied along with a folder must not make that program ours.
+set "DP_FOLDER="
+for /f "usebackq skip=2 delims=" %%f in ("%DP_RUNFILE%") do if not defined DP_FOLDER set "DP_FOLDER=%%f"
+if defined DP_FOLDER if /i not "%DP_FOLDER%\"=="%~dp0" goto decided
 if not exist "%DP_PROGRAM%" goto decided
-rem Windows does not let a running program file be opened for writing. Nothing is written by this.
-2>nul (call ) >>"%DP_PROGRAM%" && goto decided
+rem Windows does not let a running program file be opened for writing. Nothing is written by this, and the brackets
+rem keep the "cannot access the file" line it causes off the screen.
+( (call ) >>"%DP_PROGRAM%" ) 2>nul && goto decided
 
 :ours
 set "STATE=10"

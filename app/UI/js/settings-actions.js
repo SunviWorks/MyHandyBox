@@ -114,14 +114,17 @@ function settingsActions() {
   const removeShortcut = h('button', { type: 'button', class: 'btn small', hidden: true, onclick: () => dropShortcut() }, 'Remove it');
   const shortcutNote = h('p', { class: 'muted small' }, `An icon on your desktop that opens ${PRODUCT.name} in a new browser window, starting it first when it is not running.`);
   const pinHint = h('p', { class: 'muted small', hidden: true }, 'To pin it to the taskbar: right-click the desktop icon, choose “Show more options”, then “Pin to taskbar”.');
+  const moveHint = h('p', { class: 'warn-text', hidden: true });
   const shortcutState = h('p', { class: 'small', id: 'shortcut-state', role: 'status' });
   const shortcutRow = h('div', { class: 'setting setting-action' }, h('b', {}, 'Desktop shortcut'), h('span', { class: 'setting-where' }, 'This computer'),
-    h('span', { class: 'setting-buttons' }, makeShortcut, removeShortcut), shortcutState, shortcutNote, pinHint);
+    h('span', { class: 'setting-buttons' }, makeShortcut, removeShortcut), moveHint, shortcutState, shortcutNote, pinHint);
   let shortcut = { exists: false, key: '', keysWork: false };
   const readShortcut = async () => {
     shortcut = await api('/api/shortcut');
     removeShortcut.hidden = !shortcut.exists;
     pinHint.hidden = !shortcut.keysWork;          // Windows
+    moveHint.hidden = !shortcut.inDownloads;
+    moveHint.textContent = `${PRODUCT.name} is running from your Downloads folder, which people often clear out. Stop it, move its folder to ${shortcut.moveTo}, start it there, then make the desktop icon again.`;
     makeShortcut.textContent = shortcut.exists ? 'Change shortcut…' : 'Create desktop shortcut…';
     const keys = shortcut.key ? `Keyboard shortcut: Ctrl+Alt+${shortcut.key}` : shortcut.keysWork ? 'No keyboard shortcut.' : '';
     shortcutState.textContent = shortcut.exists ? `✔ On your desktop. ${keys}` : '';
