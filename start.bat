@@ -6,6 +6,12 @@ rem "start.bat hidden" (or start-hidden.bat) runs it without a window.
 rem MYHANDYBOX_HIDDEN=1 means there is no window: never wait for a key.
 rem "start.bat window" (the desktop shortcut) does the same as "hidden" and opens a browser window of its own.
 rem With fast-start.txt beside this file, the program is built once into fast-start\ and that copy is run from then on.
+if not exist "%~dp0app\Program.cs" (
+  echo MyHandyBox is still inside the zip file, so it cannot start.
+  echo Right-click the zip file, choose Extract All, and start it from the new folder.
+  if not "%MYHANDYBOX_NO_BROWSER%"=="1" pause
+  exit /b 1
+)
 cd /d "%~dp0app"
 set "MYHANDYBOX_LAUNCHER=1"
 rem The .NET tool that runs MyHandyBox reports nothing about its use to Microsoft and does not look for updates.

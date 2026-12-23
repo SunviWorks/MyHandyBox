@@ -81,6 +81,7 @@ function buildForm(status) {
   const extras = h('section', { class: 'setup-section' }, h('h3', { class: 'setup-title' }, 'Optional (you can change these later)'),
     h('label', { class: 'check' }, atLogin, `Start ${PRODUCT.name} when I log in to this computer`),
     h('p', { class: 'muted small' }, 'It starts quietly, without a window.'),
+    status.inDownloads ? h('p', { class: 'small' }, `${PRODUCT.name} is running from your Downloads folder, which people often clear out. Before making a desktop icon, stop it, move its folder to Documents and start it there.`) : null,
     h('label', { class: 'check' }, onDesktop, `Put a ${PRODUCT.name} icon on my desktop`),
     h('p', { class: 'muted small' }, `Double-click it to open ${PRODUCT.name}, starting it first when it is not running.`),
     status.canPin ? h('p', { class: 'muted small' }, 'To pin it to the taskbar: right-click the desktop icon, choose “Show more options”, then “Pin to taskbar”.') : null,

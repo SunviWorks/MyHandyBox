@@ -33,6 +33,7 @@ static class Setup
             ["startAtLogin"] = AutoStart.ForThisComputer().State().On,
             ["desktopShortcut"] = DesktopShortcut.ForThisComputer().Exists,
             ["canPin"] = OperatingSystem.IsWindows(),
+            ["inDownloads"] = IsInDownloads(Paths.RootDir, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
             ["userName"] = AppSettings.UserName,
             ["suggestedName"] = SuggestedName(),
             ["minNameLength"] = AppSettings.MinNameLength, ["maxNameLength"] = AppSettings.MaxNameLength,
@@ -126,6 +127,14 @@ static class Setup
         if (wanted.GetBoolean() == shortcut.Exists) return;
         if (wanted.GetBoolean()) shortcut.Create("");
         else shortcut.Remove();
+    }
+
+    // People tidy Downloads away, so the Welcome page suggests moving a copy that runs from there. A moved Downloads folder is not known.
+    internal static bool IsInDownloads(string folder, string home)
+    {
+        var comparison = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        var downloads = Path.GetFullPath(Path.Combine(home, "Downloads")) + Path.DirectorySeparatorChar;
+        return (Path.GetFullPath(folder) + Path.DirectorySeparatorChar).StartsWith(downloads, comparison);
     }
 
     internal static void CheckWritable(string folder)

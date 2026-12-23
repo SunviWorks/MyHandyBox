@@ -76,7 +76,7 @@ MyHandyBox needs nothing else. Details: [docs/03-prerequisites.md](docs/03-prere
 
 ## Start it
 
-1. Unzip the MyHandyBox folder anywhere you like.
+1. **Extract the zip** (Windows: right-click it, **Extract All**). Then move the folder somewhere you will keep it, such as **Documents**, not Downloads.
 2. **Windows:** double-click **`start-hidden.bat`**. **macOS and Linux:** open a terminal in the folder and run **`./start-hidden.sh`**
    (if it says "permission denied", run `chmod +x *.sh` once).
 3. Your browser opens MyHandyBox at **<http://127.0.0.1:8775>**. The first start takes a little longer, because the program is being prepared.
