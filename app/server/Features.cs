@@ -10,5 +10,6 @@ static partial class Features
     [
         new NotesFeature(),
         new BookmarksFeature(),
+        new TodoFeature(),
     ];
 }

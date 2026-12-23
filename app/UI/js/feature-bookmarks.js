@@ -5,6 +5,7 @@ registerFeature({
   id: 'bookmarks',
   secrets: 'bookmarks',                                                   // where this feature keeps saved secrets (a text that says where passwords belong)
   icons: { Bookmark: '🔖' },
+  linkable: { type: 'bookmark', load: async () => (await api('/api/bookmarks')).map(b => ({ id: b.id, name: b.name, kind: 'Bookmark', url: `/bookmarks.html?find=${encodeURIComponent(b.name)}` })) },
   search: {
     order: 2, label: 'Bookmarks', noun: 'bookmark', icon: '🔖', kinds: ['Bookmark'],
     async load() {

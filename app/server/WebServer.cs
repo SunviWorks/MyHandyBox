@@ -22,7 +22,7 @@ partial class WebServer
     const string TokenPlaceholder = "__TOKEN__", ProductNamePlaceholder = "__PRODUCT_NAME__", ProductSlugPlaceholder = "__PRODUCT_SLUG__", ProductInitialPlaceholder = "__PRODUCT_INITIAL__",
         NavPlaceholder = "__NAV__", FeatureScriptsPlaceholder = "__FEATURE_SCRIPTS__";
 
-    readonly HttpListener listener = new();
+    HttpListener listener = new();
     volatile AppServices? services;          // null until the data folder is chosen (the Welcome page creates them)
     AppServices Services => services ?? throw new SetupRequiredException();
     Vault vault => Services.Vault;
@@ -48,12 +48,32 @@ partial class WebServer
 
     public bool TryStart(out string error)
     {
-        try { listener.Start(); error = ""; return true; }
-        catch (HttpListenerException ex) { error = ex.Message; return false; }
+        return StartListening(() => listener.Start(), () => { listener = new HttpListener(); listener.Prefixes.Add(Url); }, out error);
+    }
+
+    // On Linux and macOS .NET's listener fails with ArgumentNullException when a browser connects at the very moment it starts
+    // (an open page after Restart). It is tried again with a new one; collecting closes the socket the failed one left open.
+    internal static bool StartListening(Action start, Action renew, out string error)
+    {
+        const int tries = 10;
+        for (var attempt = 1; ; attempt++)
+        {
+            try { start(); error = ""; return true; }
+            catch (HttpListenerException ex) { error = ex.Message; return false; }
+            catch (ArgumentNullException) when (attempt < tries)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                Thread.Sleep(50);                  // wait-ok: the connection that got in the way has to be gone
+                renew();
+            }
+            catch (ArgumentNullException) { error = "a browser kept connecting while it was starting; try again."; return false; }
+        }
     }
 
     public async Task RunAsync(CancellationToken stop)
     {
+        var ticking = TickAsync(stop);
         while (!stop.IsCancellationRequested)
         {
             HttpListenerContext context;
@@ -64,6 +84,28 @@ partial class WebServer
             _ = Task.Run(() => HandleAsync(context));
         }
         listener.Stop();
+        await ticking;
+    }
+
+    // What features do by themselves (Feature.Tick). A problem is said once, not every few seconds.
+    async Task TickAsync(CancellationToken stop)
+    {
+        var said = new HashSet<string>();
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(stop))
+            {
+                if (services is not { } ready) continue;
+                foreach (var feature in Features.All)
+                    try { feature.Tick(ready, Url); }
+                    catch (Exception ex)
+                    {
+                        if (said.Add(feature.Id + ex.Message)) Console.WriteLine($"  [warn] {feature.Id}: {ex.Message}");
+                    }
+            }
+        }
+        catch (OperationCanceledException) { /* silent-ok: the server is stopping */ }
     }
 
     // ---- request routing --------------------------------------------------

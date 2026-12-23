@@ -27,7 +27,7 @@ static class SettingsCatalog
     static readonly SettingEntry[] Core =
     [
         new("userName", General, false, SettingType.Text, "Your name", "Recorded against what you create or change.", AppSettings.MinNameLength, AppSettings.MaxNameLength, Read: () => AppSettings.UserName),
-        new("startAtSignIn", General, false, SettingType.Switch, "Start when I sign in", $"Starts {Product.Name} without a window when you sign in to this computer. No browser tab opens: use your bookmark, or start it again to open the page.", Read: () => AutoStart.ForThisComputer().State().On),
+        new("startAtSignIn", General, false, SettingType.Switch, $"Start {Product.Name} when I log in to this computer", $"Starts it without a window when you log in to this computer. No browser tab opens: use your bookmark, or start it again to open the page.", Read: () => AutoStart.ForThisComputer().State().On),
         new("quickStartSearch", General, false, SettingType.Switch, "Open search on a quick start", $"When the desktop shortcut opens {Product.Name}, Home comes up with the search ready to type in.", Read: () => AppSettings.QuickStartSearch),
         new("homeItems", General, true, SettingType.Number, "Items in each Home box", "How many items each box on Home lists. A box scrolls when they do not fit.", 1, DataMetadata.MaxHomeItems, Read: () => DataMetadata.HomeItems),
         new("dataFolder", Storage, false, SettingType.Folder, "Data folder", "Where your data is kept. Changing it moves nothing: move the files yourself, or start fresh. Save it on its own.", Restart: true, Read: () => NextDataFolder()),

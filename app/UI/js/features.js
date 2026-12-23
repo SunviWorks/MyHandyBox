@@ -3,7 +3,7 @@
 // then js/feature-<id>.js of every feature the product has. Each of those tells the SHARED parts what the feature adds to them:
 //
 //   icons   { Kind: '🔖' }                            the icon of a kind of thing (typeIcon in common.js)
-//   search  { order, label, noun, icon, kinds,        what the search (Ctrl+K) offers: a chip, and things to find. load() gives every
+//   search  { order, label, noun, icon, kinds, (tags: false when its items carry none)        what the search (Ctrl+K) offers: a chip, and things to find. load() gives every
 //             load(), query(text) }                    thing at once ({ kind, name, text, url, link? }), query(text) asks the server
 //   home    { actions, box, pinOrder, load(),         what Home shows: buttons, a box, items for Pinned, a "Get started" card
 //             start }                                  (home.js says how)
@@ -20,12 +20,22 @@ const NOTE_SOURCES = [];
 const registerNoteSource = source => NOTE_SOURCES.push(source);
 
 // The Welcome page: a feature that has a question for the first start adds a part,
-// registerSetupPart({ applies(status), create({ status, title, update }) -> { element, missing, isReady(), refresh(), answer() } }).
+// registerSetupPart({ applies(status), create({ status, title, update }) -> { element, missing, shows({ changed, existing }), isReady(), refresh(),
+//   warning(), answer() } }). shows: about the data folder typed (another one than in use; with data already); warning: asked before saving.
 const SETUP_PARTS = [];
 const registerSetupPart = part => SETUP_PARTS.push(part);
 
 // The shared parts name no feature: a product without one simply has no file for it. A feature file only registers (no top-level
 // names, no work at load); what it registers runs when the shared part asks for it.
+
+// What a feature offers to do with one item of a list page (its ⋯ menu): `itemAction: { text, title, run({ type, id, name }) }`,
+// with `more(item)` for further entries that only some items have. A box about one item: `itemPanel: { element(item) }`.
+// `quitNote: { text() -> Promise of a sentence or null }` is added to the Quit question. `welcome: { create(status) -> { element, answer() } or null }` is an
+// optional box on the first-run Welcome page.
+// What other features may link to: `linkable: { type, load() -> [{ id, name, url, kind }] }`.
+const itemActions = (type, id, name, data = {}) => featureParts('itemAction')
+  .flatMap(part => [part, ...(part.more?.({ type, id, name, ...data }) ?? [])])
+  .map(part => ({ text: part.text, title: part.title, onclick: () => part.run({ type, id, name }) }));
 
 const FEATURES = [];
 const TYPE_ICONS = {};

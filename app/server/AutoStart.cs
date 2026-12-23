@@ -1,11 +1,11 @@
 // MyHandyBox
 // Developed by Aseem Sharma
 //
-// "Start when I sign in": one small per-user entry that the operating system reads at sign-in. No administrator rights.
+// "Start when I log in to this computer": one small per-user entry that the operating system reads at login. No administrator rights.
 //   Windows  a .bat file in the Startup folder          -> start.bat hidden
 //   macOS    a LaunchAgent in ~/Library/LaunchAgents    -> start.sh
 //   Linux    a .desktop file in ~/.config/autostart     -> start-hidden.sh
-// The entry itself is the record of whether it is on (nothing is kept in a settings file). No browser tab opens at sign-in
+// The entry itself is the record of whether it is on (nothing is kept in a settings file). No browser tab opens at login
 // (MYHANDYBOX_RESTARTED=1 means "do not open one this time"). MYHANDYBOX_AUTOSTART_DIR replaces the system's folder; the
 // tests always set it, so they never touch a real one.
 
@@ -55,7 +55,7 @@ sealed class AutoStart(HostOs os, string folder, string projectDir, string searc
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            throw new ArgumentException($"Could not switch on “Start when I sign in” ({EntryFile}): {ex.Message} Your computer's rules may not allow it.");
+            throw new ArgumentException($"Could not switch on the start at login ({EntryFile}): {ex.Message} Your computer's rules may not allow it.");
         }
     }
 
@@ -64,7 +64,7 @@ sealed class AutoStart(HostOs os, string folder, string projectDir, string searc
         try { if (File.Exists(EntryFile)) File.Delete(EntryFile); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            throw new ArgumentException($"Could not switch off “Start when I sign in”. Delete {EntryFile} yourself. ({ex.Message})");
+            throw new ArgumentException($"Could not switch off the start at login. Delete {EntryFile} yourself. ({ex.Message})");
         }
     }
 
@@ -112,7 +112,7 @@ sealed class AutoStart(HostOs os, string folder, string projectDir, string searc
     {
         HostOs.Windows => string.Join("\r\n",
             "@echo off",
-            $"rem {Product.Name} starts when you sign in. Written by {Product.Name} (Settings); delete this file to switch it off.",
+            $"rem {Product.Name} starts when you log in. Written by {Product.Name} (Settings); delete this file to switch it off.",
             "rem " + Mark(),
             "chcp 65001 >nul",
             $"set \"{Product.EnvPrefix}RESTARTED=1\"",

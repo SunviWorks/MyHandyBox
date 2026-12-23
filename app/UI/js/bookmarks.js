@@ -192,6 +192,7 @@ function actions(b) {
     actionMenu('⋯', 'More actions: copy for sharing, duplicate, delete', [
       { text: 'Copy for sharing', title: 'Copy for sharing: the name, description and values as plain text (to paste into a chat or an email)', onclick: () => copyAll(b) },
       { text: 'Duplicate', title: 'Duplicate this bookmark', onclick: () => clone(b) },
+      ...itemActions('bookmark', b.id, b.name, { values: b.values }),                        // what other features offer (features.js)
       { text: 'Delete', title: 'Delete this bookmark (you can undo)', onclick: () => remove(b), danger: true },
     ]),
   ];

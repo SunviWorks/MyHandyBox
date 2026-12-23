@@ -79,6 +79,9 @@ abstract class Feature
     // Where this run is started from, when the request says so (what is run must belong there); null: the feature's own page. ArgumentException when it does not belong.
     public virtual RunPlace? PlaceOfRun(AppServices services, JsonElement body, string scriptId, string scriptName) => null;
 
+    // Called every few seconds while the server runs, with its address: for something that happens by itself (a reminder).
+    public virtual void Tick(AppServices services, string url) { }
+
     // Why the program should not be restarted now (something is running), or null.
     public virtual string? BusyMessage(WebServer server) => null;
 

@@ -3,7 +3,8 @@
 //
 // Windows only: maximises the browser window the desktop shortcut just opened. A page cannot do that itself, and a browser
 // that is already running ignores "start maximised", so the new window is found (by title, among browser windows that were
-// not there before) and maximised. Nothing happens when it cannot be found: the window then keeps the size the browser chose.
+// not there before) and maximised. The reminder window is found the same way and kept ON TOP: Windows does not let a
+// program in the background take the front, so it would otherwise open behind whatever the person is doing. Nothing happens when it cannot be found: the window then keeps the size the browser chose.
 
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
@@ -16,8 +17,25 @@ static class NewWindow
     static readonly string[] BrowserClasses = ["Chrome_WidgetWin_1", "MozillaWindowClass"];      // Edge, Chrome and relatives; Firefox
     const int Maximise = 3;
 
-    public static nint Pick(IReadOnlySet<nint> before, IEnumerable<DesktopWindow> now) =>
-        now.FirstOrDefault(w => !before.Contains(w.Handle) && BrowserClasses.Contains(w.ClassName) && w.Title.Contains($"{Product.Name}"))?.Handle ?? 0;
+    public static nint Pick(IReadOnlySet<nint> before, IEnumerable<DesktopWindow> now, string startsWith = "") =>
+        now.FirstOrDefault(w => !before.Contains(w.Handle) && BrowserClasses.Contains(w.ClassName) && w.Title.Contains($"{Product.Name}") && w.Title.StartsWith(startsWith))?.Handle ?? 0;
+
+    // The window stays above the others until it is closed, without taking the keyboard, and its taskbar button flashes.
+    [SupportedOSPlatform("windows")]
+    public static async Task KeepOnTopWhenItAppears(IReadOnlySet<nint> before, string startsWith)
+    {
+        const int NoSize = 0x1, NoMove = 0x2, NoActivate = 0x10, Show = 0x40;
+        for (var attempt = 0; attempt < 100; attempt++)
+        {
+            await Task.Delay(150);
+            var window = Pick(before, Visible(), startsWith);
+            if (window == 0) continue;
+            SetWindowPos(window, -1, 0, 0, 0, 0, NoSize | NoMove | NoActivate | Show);      // -1: topmost
+            FlashWindow(window, true);
+            return;
+        }
+        Console.WriteLine("  [warn] The reminder window was not found, so it may be behind other windows.");
+    }
 
     [SupportedOSPlatform("windows")]
     public static HashSet<nint> Handles() => Visible().Select(w => w.Handle).ToHashSet();
@@ -62,4 +80,6 @@ static class NewWindow
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(nint window, StringBuilder text, int size);
     [DllImport("user32.dll")] static extern bool ShowWindow(nint window, int command);
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(nint window);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, int flags);
+    [DllImport("user32.dll")] static extern bool FlashWindow(nint window, bool invert);
 }

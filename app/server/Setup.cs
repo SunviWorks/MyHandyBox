@@ -6,6 +6,7 @@
 //   1. your name         (the settings file: "userName")
 //   2. your data folder  (the settings file: "dataFolder"; not asked when the DATA environment variable is set)
 //   3. whatever a feature asks (Feature.NeedsSetup: a feature that is asked something knows when it was answered)
+// While something is missing the page shows EVERYTHING with what is set now, to keep or change.
 // Until all are settled the API answers "setup-required" (WebServer) and the pages send the user to /setup.html.
 
 using System.Text.Json;
@@ -23,10 +24,13 @@ static class Setup
     {
         var status = new Dictionary<string, object?>
         {
+            ["needsSetup"] = !Complete,
             ["needsName"] = NeedsName,
             ["needsFolder"] = NeedsFolder,
             ["folderFromEnvironment"] = Paths.DataDirFromEnvironment,
             ["suggestedFolder"] = Paths.SuggestedDataDir,
+            ["dataFolder"] = Paths.DataDirChosen ? Paths.DataDir : null,
+            ["startAtLogin"] = AutoStart.ForThisComputer().State().On,
             ["userName"] = AppSettings.UserName,
             ["suggestedName"] = SuggestedName(),
             ["minNameLength"] = AppSettings.MinNameLength, ["maxNameLength"] = AppSettings.MaxNameLength,
@@ -51,10 +55,12 @@ static class Setup
         catch (Exception ex) { return new { fullPath = "", foundExisting = false, problem = $"That is not a usable path: {ex.Message}" }; }
         if (File.Exists(full)) return new { fullPath = full, foundExisting = false, problem = "That path is a file, not a folder." };
         if (Paths.IsInsideApp(full)) return new { fullPath = full, foundExisting = false, problem = $"That is inside {Product.Name}'s own folder. Choose a folder outside it." };
-        var found = new Dictionary<string, object?> { ["fullPath"] = full, ["foundExisting"] = false };
+        var found = new Dictionary<string, object?> { ["fullPath"] = full, ["foundExisting"] = false, ["current"] = InUse(full) };
         foreach (var feature in Features.All) feature.ProbeFolder(full, found);
         return found;
     }
+
+    static bool InUse(string folder) => Paths.DataDirChosen && SettingsCatalog.SameFolder(folder, Paths.DataDir);
 
     // Saves what the page sent. Everything is checked before anything is written. Returns new stores when a folder was set
     // in this call (otherwise the running ones stay: replacing them would lock the vault again).
@@ -63,24 +69,29 @@ static class Setup
         if (Complete) throw new ArgumentException($"{Product.Name} is already set up.");
         string? Text(string name) => body.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
-        var name = NeedsName ? AppSettings.CleanUserName(Text("userName")) : null;
-        if (name != null || NeedsFolder) AppSettings.CheckFile();     // before anything is created: can the choices be saved?
+        // A name or folder that is missing has to be sent; one that is set changes only when another one is sent.
+        var name = NeedsName || Text("userName") != null ? AppSettings.CleanUserName(Text("userName")) : null;
+        if (name == AppSettings.UserName) name = null;
 
-        string? folderTyped = null, folderFull;
-        if (NeedsFolder)
+        string? folderTyped = null;
+        var folderFull = NeedsFolder ? "" : Paths.DataDir;
+        if (NeedsFolder || (!Paths.DataDirFromEnvironment && Text("dataFolder") != null))
         {
-            folderTyped = (Text("dataFolder") ?? "").Trim();
-            if (folderTyped == "") throw new ArgumentException($"Choose where {Product.Name} should keep your data.");
-            try { folderFull = Paths.Expand(folderTyped); }
+            var typed = (Text("dataFolder") ?? "").Trim();
+            if (typed == "") throw new ArgumentException($"Choose where {Product.Name} should keep your data.");
+            string full;
+            try { full = Paths.Expand(typed); }
             catch (Exception ex) { throw new ArgumentException($"That is not a usable folder path: {ex.Message}"); }
+            if (!InUse(full)) (folderTyped, folderFull) = (typed, full);
         }
-        else folderFull = Paths.DataDir;
+        if (name != null || folderTyped != null) AppSettings.CheckFile();     // before anything is created: can the choices be saved?
 
-        var features = Features.All.Select(f => f.PlanSetup(body, folderFull, NeedsFolder)).OfType<Action>().ToList();      // what the features asked: checked now, saved below
+        var features = Features.All.Select(f => f.PlanSetup(body, folderFull, folderTyped != null)).OfType<Action>().ToList();      // what the features asked: checked now, saved below
 
         if (folderTyped != null) CheckWritable(folderFull);      // last check: it is the only one that creates anything (the folder)
 
-        // Everything is valid: write. Settings first, so a failure there leaves nothing half done.
+        // Everything is valid: write. The start at login first (the computer may refuse it), then the settings, so a failure leaves nothing half done.
+        StartAtLogin(body);
         if (name != null || folderTyped != null) AppSettings.Save(name, folderTyped);
         if (folderTyped != null) Paths.SetDataDir(folderTyped);
         try
@@ -93,6 +104,15 @@ static class Setup
         {
             throw new ArgumentException($"Could not set up the data folder {Paths.DataDir}: {ex.Message}");
         }
+    }
+
+    internal static void StartAtLogin(JsonElement body)
+    {
+        if (!body.TryGetProperty("startAtLogin", out var wanted) || wanted.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return;
+        var start = AutoStart.ForThisComputer();
+        if (wanted.GetBoolean() == start.State().On) return;         // also leaves the entry of another copy alone when unticked
+        if (wanted.GetBoolean()) start.Enable();
+        else start.Disable();
     }
 
     internal static void CheckWritable(string folder)

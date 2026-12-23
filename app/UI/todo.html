@@ -1,0 +1,44 @@
+<!doctype html>
+<!-- MyHandyBox - developed by Aseem Sharma -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="app-token" content="__TOKEN__">
+  <meta name="product-name" content="__PRODUCT_NAME__">
+  <meta name="product-slug" content="__PRODUCT_SLUG__">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🧰%3C/text%3E%3C/svg%3E">
+  <title>To-Do · __PRODUCT_NAME__</title>
+  <script src="/js/theme.js"></script>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <header class="topbar sticky-top">
+    <a class="brand" href="/"><span class="brand-mark">__PRODUCT_INITIAL__</span> __PRODUCT_NAME__</a>
+    <nav class="nav">__NAV__</nav>
+    <span class="spacer"></span>
+    <div id="app-menu"></div>
+  </header>
+
+  <main class="todo-page">
+    <div class="todo-head"><h1>To-Do</h1><button id="todo-calendar" class="btn small" type="button" title="A file of your coming reminders for the calendar on your phone or computer, which can then remind you by itself. A one-time copy.">📅 Calendar file</button></div>
+    <div class="card">
+      <form id="todo-add">
+        <div class="todo-add-line"><input id="todo-text" type="text" maxlength="500" autocomplete="off" placeholder="What do you need to do?" aria-label="What do you need to do?"></div>
+        <div id="todo-when"></div>
+        <div class="todo-add-foot"><button id="todo-submit" class="btn primary">Add</button><span id="todo-summary" class="muted small" aria-live="polite">No reminder</span></div>
+        <div id="todo-error" class="error-text" role="alert"></div>
+      </form>
+    </div>
+    <div id="todo-notify" class="card muted small" role="status" hidden></div>
+      <div id="todo-list" class="card"></div>
+  </main>
+
+  __FEATURE_SCRIPTS__
+  <script src="/js/common.js"></script>
+  <script src="/js/quick-search.js"></script>
+  <script src="/js/keys-help.js"></script>
+  <script src="/js/text-match.js"></script>
+  <script src="/js/todo.js"></script>
+</body>
+</html>

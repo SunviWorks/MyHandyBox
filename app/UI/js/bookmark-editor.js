@@ -80,7 +80,7 @@ function bookmarkFieldEditor(initial, {
     show.hidden = !secret;
     inputs.forEach(input => {
       input.type = secret ? 'password' : 'text';
-      input.placeholder = input.dataset.kept ? KEPT_HINT : secret ? 'Type the secret' : preset === 'User name' ? 'Name or email you sign in with' : VALUE_HINT;
+      input.placeholder = input.dataset.kept ? KEPT_HINT : secret ? 'Type the secret' : initial.example ?? (preset ? '' : VALUE_HINT);
     });
   };
   sync();
@@ -157,11 +157,11 @@ async function editBookmark(options = {}) {
 
   const goTo = input => { input.scrollIntoView?.({ block: 'nearest' }); input.focus(); };
   const addBlank = () => { const editor = addField({}); changed(); goTo(editor.label); };
-  const addLogin = () => {
-    const user = addField({ label: 'User name', preset: 'User name' });
-    addField({ label: 'Password', preset: 'Password', isSecret: true });
+  const addSet = set => {
+    if (!set.keepBlank && editors.length === 1 && editors[0].isUnused()) editors.pop().element.remove();
+    const [first] = set.fields.map(field => addField({ ...field, preset: field.label }));
     changed();
-    goTo(user.value);
+    goTo(first.value);
   };
 
   // An empty name suggests the host of the first address ("docs.example.test"): shown as the placeholder and used when it is left empty.
@@ -188,7 +188,7 @@ async function editBookmark(options = {}) {
       h('div', {}, caption, list,
         h('div', { class: 'bm-add' },
           h('button', { type: 'button', class: 'btn small', onclick: addBlank }, '＋ Add a field'),
-          h('button', { type: 'button', class: 'btn small', onclick: addLogin }, '＋ User name and password'))),
+          BOOKMARK_SETS.map(set => h('button', { type: 'button', class: 'btn small', onclick: () => addSet(set) }, `＋ ${set.title}`)))),
       more),
     h('div', { class: 'bm-dialog-foot' }, error,
       h('div', { class: 'buttons' }, save, h('button', { class: 'btn', value: 'cancel' }, 'Cancel'))));
@@ -207,6 +207,7 @@ async function editBookmark(options = {}) {
     const used = editors.filter(e => editors.length === 1 || !e.isUnused());
     const typedName = name.value.trim() ? name.value : suggestedName();
     if (!typedName) return refuse('Name is required.', name);
+    if (!used.length) return refuse('Fill in at least one field.', editors[0].value);
     const empty = used.findIndex(e => e.isEmpty());
     if (empty >= 0) {
       refuse(`${used.length === 1 ? 'The value' : `Field ${editors.indexOf(used[empty]) + 1}`} is empty. Type it, or remove this field.`, used[empty].value);

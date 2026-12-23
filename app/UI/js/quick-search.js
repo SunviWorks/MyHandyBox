@@ -46,12 +46,15 @@ async function openQuickSearch() {
   const ticked = new Map();                                        // url of the page -> the thing
   // What a thing opens: its link (a bookmark's address), unless the person asked for the thing itself.
   const target = (thing, showIt) => ({ name: thing.name, url: (!showIt && thing.link) || thing.url });
-  const open = (list, showIt = false) => {
+  const openNow = (list, showIt) => {
     const targets = list.map(thing => target(thing, showIt));
     const blocked = openTabs(targets);
     list.forEach((thing, i) => { if (!blocked.includes(targets[i])) { opened.add(thing.url); ticked.delete(thing.url); } });
     render(chosen);
   };
+  // With Shift held (show the item) a browser makes a new WINDOW of what is opened while the key or click is handled: open just
+  // after it, which still counts as the person's doing (no pop-up block).
+  const open = (list, showIt = false) => (showIt ? setTimeout(() => openNow(list, showIt), 0) : openNow(list, showIt));
   const openTicked = () => open([...ticked.values()]);
   const tick = (thing, on = !ticked.has(thing.url)) => { if (on) ticked.set(thing.url, thing); else ticked.delete(thing.url); markTicks(); };
   const markTicks = () => {

@@ -42,6 +42,16 @@ static class Launcher
     {
         url = QuickStartUrl(url);
         if (!OperatingSystem.IsWindows()) { Open(url); return Task.CompletedTask; }
+        var browser = DefaultBrowser();
+        var before = NewWindow.Handles();
+        Process.Start(WindowStart(browser, url));
+        return NewWindow.MaximiseWhenItAppears(before);
+    }
+
+    // The program of the default browser (Windows), or null when it cannot be told.
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    static string? DefaultBrowser()
+    {
         string? browser = null;
         try
         {
@@ -56,9 +66,29 @@ static class Launcher
         {
             Console.WriteLine($"  [warn] Could not find the default browser: {ex.Message}");
         }
+        return browser != null && File.Exists(browser) ? browser : null;
+    }
+
+    // A small window for a reminder: without tabs or address bar (--app) in Edge, Chrome and their relatives (the page then
+    // sizes itself: a browser already running ignores a size asked for here), an ordinary new window in Firefox, else a tab.
+    public static ProcessStartInfo SmallWindowStart(string? browser, string url)
+    {
+        var name = browser == null ? "" : browser.Split('\\', '/')[^1].ToLowerInvariant().Replace(".exe", "");
+        return name switch
+        {
+            "chrome" or "msedge" or "brave" or "vivaldi" or "opera" or "chromium" => new ProcessStartInfo(browser!, $"--app={url}"),
+            "firefox" => new ProcessStartInfo(browser!, $"--new-window {url}"),
+            _ => new ProcessStartInfo(url) { UseShellExecute = true },
+        };
+    }
+
+    // macOS and Linux: a tab of the default browser.
+    public static void OpenSmallWindow(string url)
+    {
+        if (!OperatingSystem.IsWindows()) { Open(url); return; }
         var before = NewWindow.Handles();
-        Process.Start(WindowStart(browser != null && File.Exists(browser) ? browser : null, url));
-        return NewWindow.MaximiseWhenItAppears(before);
+        Process.Start(SmallWindowStart(DefaultBrowser(), url));
+        _ = NewWindow.KeepOnTopWhenItAppears(before, "Reminder");
     }
 
     public static void Open(string pathOrUrl)

@@ -259,6 +259,14 @@ function tagFilter(container, { onPick, shown = 8 }) {
   return { update(newCounts, newActive) { counts = newCounts; active = newActive; draw(); } };
 }
 
+// Scrolls a list that scrolls on its own, and nothing else (scrollIntoView would move the page too), until the item is in view.
+function scrollWithin(box, item) {
+  if (!item) return;
+  const frame = box.getBoundingClientRect(), at = item.getBoundingClientRect();
+  if (at.top < frame.top) box.scrollTop -= frame.top - at.top;
+  else if (at.bottom > frame.bottom) box.scrollTop += at.bottom - frame.bottom;
+}
+
 // A small menu (a <details>) whose items are buttons: items = [{ text, title, onclick, danger }]. It closes after a choice, on Esc and
 // on a click anywhere else (the listeners below serve every menu of the page, including a hand-made <details class="menu">).
 function actionMenu(label, ariaLabel, items) {
@@ -352,7 +360,9 @@ function stoppedScreen(title, ...lines) {
 }
 
 async function quitApp() {
-  if (!await askYesNo('These pages will not work until you start it again.', { title: `Stop ${PRODUCT.name}?`, okLabel: `Stop ${PRODUCT.name}`, danger: true })) return;
+  // what a feature wants said before the program stops (features.js: quitNote)
+  const notes = await Promise.all(featureParts('quitNote').map(note => note.text().catch(() => null)));     // silent-ok: a note that cannot be read must not stop Quit
+  if (!await askYesNo(['These pages will not work until you start it again.', ...notes.filter(Boolean)].join(' '), { title: `Stop ${PRODUCT.name}?`, okLabel: `Stop ${PRODUCT.name}`, danger: true })) return;
   try { await api('/api/shutdown', {}); } catch { /* the server may close before replying */ }
   stoppedScreen(`${PRODUCT.name} has stopped`, h('p', { class: 'muted' }, `You can close this tab. Start ${PRODUCT.name} again with start.bat / start.sh.`));
 }
@@ -404,6 +414,34 @@ async function backUpData() {
   } catch (error) { await showError(error.message, 'No backup was made'); }
 }
 
+// The page links that fit stay in the top bar; the others are listed in the ☰ menu. The search box gives up its width first
+// (app.css), and the page you are on is the last to leave the bar.
+function fitPageLinks(bar, links, copies, pages) {
+  if (!bar) return;
+  const leaving = [...links].reverse().sort((a, b) => a.classList.contains('current') - b.classList.contains('current'));
+  const last = bar.lastElementChild;
+  const spills = () => last.getBoundingClientRect().right > bar.getBoundingClientRect().right - parseFloat(getComputedStyle(bar).paddingRight) + 0.5;
+  const fit = () => {
+    links.forEach(link => { link.hidden = false; });
+    bar.classList.remove('tight');
+    for (const link of leaving) {
+      if (!spills()) break;
+      if (link.classList.contains('current')) {                   // before the page you are on leaves, the search box gives more room
+        bar.classList.add('tight');
+        if (!spills()) break;
+      }
+      link.hidden = true;
+    }
+    copies.forEach((copy, i) => { copy.hidden = !links[i].hidden; });
+    pages.hidden = copies.every(copy => copy.hidden);
+  };
+  fit();
+  if (typeof ResizeObserver !== 'function') return;              // a browser without it: fitted once
+  // the window, the Lock button appearing, a font arriving. One frame later: changing sizes inside the callback makes the browser report a loop.
+  const observer = new ResizeObserver(() => requestAnimationFrame(fit));
+  [bar, ...bar.children].forEach(element => observer.observe(element));      // the links too: a count can widen one
+}
+
 (() => {
   const slot = document.getElementById('app-menu');
   const settingUp = location.pathname.startsWith('/setup');     // before the first-run questions are answered there is only Quit
@@ -439,11 +477,14 @@ async function backUpData() {
     menu.classList.add('app-menu');
     menu.querySelector('summary').className = 'btn small';
     // in a narrow window the top bar has no room for the page links: the menu carries them (app.css shows one or the other)
-    const pages = [...document.querySelectorAll('.topbar .nav a')].map(a => h('a', { class: 'menu-link' + (a.classList.contains('current') ? ' current' : ''), href: a.getAttribute('href') }, a.textContent));
-    menu.querySelector('.menu-items').prepend(...pages);
+    const links = [...document.querySelectorAll('.topbar .nav a')];
+    const copies = links.map(a => h('a', { class: 'menu-link' + (a.classList.contains('current') ? ' current' : ''), href: a.getAttribute('href') }, a.textContent));
+    const pages = h('div', { class: 'menu-pages' }, copies);
+    menu.querySelector('.menu-items').prepend(pages);
     if (!settingUp) menu.querySelector('.menu-items').prepend(label);
     menu.querySelector('.menu-items').append(themePicker());
     slot.append(menu);
+    fitPageLinks(slot.closest('.topbar'), links, copies, pages);
   }
   const restart = [...document.querySelectorAll('#app-menu .menu-item')].find(b => b.textContent.includes('Restart'));
   if (restart) restart.disabled = true;                           // until the server says it can

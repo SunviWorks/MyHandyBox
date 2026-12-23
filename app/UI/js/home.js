@@ -26,9 +26,10 @@ function pinnedRow(item) {
   return li;
 }
 
-// What a feature lists in its box: the name, and when (or how a run went).
+// What a feature lists in its box: the name, and when (or how a run went), or the feature's own words (note).
 function boxRow(item) {
-  const note = item.result
+  const note = item.note !== undefined ? h('span', { class: 'home-when' }, item.note)
+    : item.result
     ? h('span', { class: `home-when ${item.result.ok ? 'ok' : 'bad'}`, title: item.result.ok ? 'It worked' : 'It failed' },
       `${item.result.ok ? '✔' : '✖'} ${item.result.context ? item.result.context + ' · ' : ''}${when(item.at)}`)
     : whenNote(item.at);

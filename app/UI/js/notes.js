@@ -54,6 +54,7 @@ let programmatic = false;      // true while our own code edits the text (toolba
 // ---------- the list ----------
 
 let listRequest = 0;           // number of the newest list request: an older, slower answer must not replace a newer one
+let revealOpenNote = false;    // a note was just opened: the list, once drawn, brings it into view (never while the person is only searching)
 let noNotesAtAll = null;       // null until the list has been asked for; then true when there is not a single note (only judged when no search or filter is on)
 const tagPicker = tagFilter(tagChips, { onPick: tag => { activeTag = tag === activeTag ? '' : tag; loadList(); } });      // the tag area of the left pane (common.js)
 
@@ -76,6 +77,7 @@ async function loadList() {
   updateHint();
   listBox.replaceChildren(...(notes.length ? notes.map(n => listItem(n, words, when ? when.split(':')[0] : query.dates[0]?.field ?? (sortBox.value === 'name' ? '' : sortBox.value)))
     : [h('p', { class: 'muted small' }, filtering ? 'No note matches.' : 'No notes yet.')]));
+  if (revealOpenNote) { revealOpenNote = false; scrollWithin(listBox, listBox.querySelector('.note-item.on')); }
 }
 
 function listItem(summary, words = [], dateField = '') {
@@ -118,6 +120,7 @@ async function openNote(id) {
   lastEditAt = Date.parse(note.updatedAt) || 0;      // no date (an old note, a result): treated as a long time ago
   mode = 'preview';              // an existing note opens to read; Edit (or a click on Write) changes it
   showEditor();
+  revealOpenNote = true;
   loadList();
 }
 
@@ -154,6 +157,8 @@ function showEditor() {
   ui.status = h('span', { class: 'note-status' });
   ui.picker = h('input', { type: 'file', accept: IMAGE_TYPES.join(','), multiple: true, hidden: true, onchange: () => { addImages([...ui.picker.files], true); ui.picker.value = ''; } });
   ui.pin = h('button', { class: 'btn small', type: 'button', onclick: togglePin });
+  // what other features offer for a note (features.js): for a saved one
+  ui.actions = featureParts('itemAction').map(part => h('button', { class: 'btn small', type: 'button', title: part.title, onclick: () => part.run({ type: 'note', id: note.id, name: note.name }) }, part.text));
   ui.copy = h('button', { class: 'btn small', type: 'button', title: 'Copy the note as Markdown (pictures stay as references)', onclick: () => copyText(noteAsMarkdown(), ui.copy) }, 'Copy as Markdown');
   ui.clean = h('button', { class: 'btn small', type: 'button', title: 'Delete pictures that the text no longer uses', onclick: cleanUpPictures }, 'Clean up pictures');
   ui.toolbar = toolbar();
@@ -185,7 +190,7 @@ function showEditor() {
     h('div', { class: 'note-foot' },
       h('span', { class: 'muted small', title: 'Notes and pictures are not stored encrypted.' + (secretPlaces().length ? ` Keep passwords and secrets in ${secretPlaces().join(' or ')}.` : '') },
         source.footer ?? 'Not encrypted: keep secrets out of notes.'),
-      EMBED ? null : ui.pin, ui.copy, source.canClean === false ? null : ui.clean,
+      EMBED ? null : ui.pin, EMBED ? null : ui.actions, ui.copy, source.canClean === false ? null : ui.clean,
       EMBED ? null : iconButton('🗑', 'Delete this note (you can undo)', deleteNote, 'danger')));
   setMode(mode);
   showPin();
@@ -296,6 +301,7 @@ function selectFirstMatch() {
 function showPin() {
   ui.pin.replaceChildren(...pinLabelParts(!!note.pinned));
   ui.pin.classList.toggle('on', !!note.pinned);
+  ui.actions?.forEach(button => { button.disabled = !note.id; });
   ui.pin.disabled = !note.id;                                  // a note that is not saved yet has nothing to pin
 }
 
@@ -677,9 +683,7 @@ if (!EMBED) searchShortcuts(searchBox, { onNew: () => { setFull(false); startNot
 // Focus a note in the list without scrolling the PAGE (focus() would), then scroll only the list itself so the note is in view.
 function focusItem(item) {
   item.focus({ preventScroll: true });
-  const box = listBox.getBoundingClientRect(), at = item.getBoundingClientRect();
-  if (at.top < box.top) listBox.scrollTop -= box.top - at.top;
-  else if (at.bottom > box.bottom) listBox.scrollTop += at.bottom - box.bottom;
+  scrollWithin(listBox, item);
 }
 const noteItems = () => [...listBox.querySelectorAll('.note-item')];
 searchBox.addEventListener('keydown', event => {

@@ -56,7 +56,7 @@ function settingsActions() {
   const find = h('button', { type: 'button', class: 'btn small', onclick: () => removeUnusedTags() }, 'Find unused tags…');
   const tagsSection = h('section', { class: 'card', id: 'group-tags' }, h('h2', {}, 'Tags'),
     h('div', { class: 'setting setting-action' }, h('b', {}, 'Unused tags'), h('span', { class: 'setting-where' }, 'Travels with your data'), find,
-      h('p', { class: 'muted small' }, `Tags that no ${nounList(featureParts('search').map(k => k.noun)).slice(2)} carries any more. Removing them only tidies the suggestions.`)));
+      h('p', { class: 'muted small' }, `Tags that no ${nounList(featureParts('search').filter(k => k.tags !== false).map(k => k.noun)).slice(2)} carries any more. Removing them only tidies the suggestions.`)));
 
   async function removeUnusedTags() {
     try {

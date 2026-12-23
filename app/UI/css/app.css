@@ -37,7 +37,7 @@ h1, h2, h3 { margin: 0; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; }
 .brand-mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--blue-solid); color: #fff; font-weight: 800; }
 .topbar .spacer { flex: 1; }
-.topbar .search { width: 370px; max-width: 35vw; min-width: 0; padding-top: 5px; padding-bottom: 5px; }
+.topbar .search { flex: 0 1 370px; width: 370px; max-width: 35vw; min-width: min(170px, 28vw); padding-top: 5px; padding-bottom: 5px; }
 .topbar .btn { white-space: nowrap; flex: none; padding-top: 5px; padding-bottom: 5px; }
 .topbar .brand { flex: none; }
 code { background: var(--bg); padding: 1px 6px; border-radius: 4px; }
@@ -107,7 +107,6 @@ dialog .buttons { display: flex; flex-direction: row-reverse; justify-content: f
 /* The header stays on one line: in a narrower window it gives up the credit, the product name and some padding before Lock or Quit would fall off. */
 @media (max-width: 1240px) {
   .topbar { gap: 10px; padding: 0 14px; }
-  .topbar .search { flex: 0 1 370px; }
   .nav { gap: 2px; margin-left: 0; }
   .nav a { padding: 6px 8px; }
 }
@@ -118,17 +117,10 @@ dialog .buttons { display: flex; flex-direction: row-reverse; justify-content: f
 .error-text { color: var(--write); font-size: 13px; min-height: 18px; }
 
 @media (max-width: 860px) {
-  /* not enough room beside the links: the search box gets its own line, and the bar (and all that sticks under it) is taller */
-  :root:has(.topbar .search) { --topbar: 86px; }
-  .topbar:has(.search) { flex-wrap: wrap; align-content: center; row-gap: 4px; }
-  .topbar:has(.search) .spacer { flex: 0 0 100%; }      /* a line break: the links keep the first line to themselves */
-  .topbar .search { flex: 1 1 0; width: auto; max-width: none; }
-  .nav { min-width: 0; overflow-x: auto; }
 }
 
 /* ---- navigation ---- */
-.app-menu .menu-link { display: none; }
-.nav { display: flex; gap: 4px; margin-left: 6px; }
+.nav { display: flex; flex: none; gap: 4px; margin-left: 6px; }
 .nav a { padding: 6px 12px; border-radius: 8px; text-decoration: none; color: var(--muted); font-weight: 600; font-size: 14px; white-space: nowrap; }
 .nav a:hover { background: var(--bg); }
 .nav a.current { background: light-dark(#eef3ff, #1c2640); color: var(--blue); }
@@ -501,7 +493,8 @@ label.tb-title { cursor: pointer; }
 /* ---------- the menu in the top bar ---------- */
 #app-menu { flex: none; }
 .app-menu > summary { display: block; white-space: nowrap; }
-.app-menu .menu-items { min-width: min(320px, calc(100vw - 24px)); max-width: calc(100vw - 24px); }
+.app-menu .menu-items { min-width: min(320px, calc(100vw - 24px)); max-width: calc(100vw - 24px); max-height: calc(100vh - var(--topbar) - 8px); overflow-y: auto; overscroll-behavior: contain; }
+@media (max-height: 700px) { .app-menu .menu-items { gap: 0; } .app-menu .menu-item, .app-menu .menu-link { padding-top: 5px; padding-bottom: 5px; } }
 .app-menu .menu-item { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
 .app-menu .menu-label { max-width: 100%; overflow-wrap: anywhere; border-bottom: 1px solid var(--line); margin-bottom: 4px; padding-bottom: 7px; }
 .about-dialog .about-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -529,17 +522,98 @@ label.tb-title { cursor: pointer; }
   .settings-groups { display: none; }
 }
 
-/* The page links do not fit beside the logo here: they move into the menu, and logo, search box and menu share one line.
-   (A scrolling row of links did not do: its scrollbar pushed the logo and the search box out of the bar.) */
+/* The page links that do not fit in the bar are listed in the menu (common.js fitPageLinks). */
+.menu-pages { display: grid; gap: 2px; margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.app-menu .menu-link { display: block; padding: 7px 10px; border-radius: 6px; color: var(--text); font-size: 14px; font-weight: 600; text-decoration: none; }
+.app-menu .menu-link:hover, .app-menu .menu-link.current { background: light-dark(#eef3fd, #1c2942); color: var(--blue); }
+
+/* A narrow window: smaller gaps, and the search box takes whatever the links leave. */
 @media (max-width: 760px) {
-  :root:has(.topbar .search) { --topbar: 48px; }
-  .topbar:has(.search) { flex-wrap: nowrap; gap: 8px; }
-  .topbar .nav, .topbar:has(.search) .spacer { display: none; }
-  .topbar:not(:has(.search)) .spacer { display: block; }
-  .app-menu .menu-link { display: block; padding: 7px 10px; border-radius: 6px; color: var(--text); font-size: 14px; font-weight: 600; text-decoration: none; }
-  .app-menu .menu-link:hover, .app-menu .menu-link.current { background: light-dark(#eef3fd, #1c2942); color: var(--blue); }
-  .app-menu .menu-link:last-of-type { border-bottom: 1px solid var(--line); border-radius: 6px 6px 0 0; margin-bottom: 4px; }
+  .topbar { gap: 8px; }
+  .topbar:has(.search) .spacer { display: none; }
+  .topbar .search { flex: 1 1 170px; width: auto; max-width: none; }
+  .topbar.tight .search { min-width: 64px; }
 }
+
+/* ---- To-Do: the page, the chips, the reminder card ---- */
+.todo-page { max-width: 760px; margin: 0 auto; padding: 16px 28px 90px; display: grid; gap: 12px; }
+.todo-page h1 { font-size: 22px; }
+.todo-add-line { display: flex; gap: 8px; }
+.todo-add-line input { flex: 1; min-width: 0; }
+#todo-add { display: grid; gap: 8px; }
+.time-chooser, .time-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+.time-chips .chip { cursor: pointer; }
+.time-chips .chip[aria-pressed="true"] { background: var(--blue-solid); border-color: var(--blue-solid); color: #fff; }
+.todo-group h2, .todo-group > summary { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); margin: 10px 0 2px; }
+.todo-group > summary { cursor: pointer; }
+#todo-error:empty { display: none; }
+.todo-group.overdue h2 { color: var(--write); }
+.todo-group ul, .reminder-card ul { list-style: none; margin: 0; padding: 0; }
+.todo-row { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-top: 1px solid var(--line); }
+.todo-row input[type="checkbox"] { flex: none; width: 17px; height: 17px; }
+.todo-row.wanted { background: light-dark(#eef3ff, #1c2640); }
+.todo-main { flex: 1; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.todo-row.done .todo-text { text-decoration: line-through; color: var(--muted); }
+.todo-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.todo-due { color: var(--muted); }
+.todo-row.overdue .todo-due { color: var(--write); }
+.nav a[data-count]::after, .menu-link[data-count]::after { content: attr(data-count); margin-left: 6px; padding: 0 6px; border-radius: 10px; background: var(--prod-solid); color: #fff; font-size: 11px; }
+.reminder-card { position: fixed; right: 16px; bottom: 16px; z-index: 40; width: min(380px, calc(100vw - 32px)); display: grid; gap: 8px; padding: 14px 16px; background: var(--card); border: 1px solid var(--blue-solid); border-radius: 12px; box-shadow: 0 8px 28px rgba(20, 30, 60, .28); }
+.reminder-card h2 { font-size: 15px; }
+.reminder-card p { margin: 0; }
+.reminder-row { display: grid; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line); }
+.reminder-what { display: grid; gap: 2px; overflow-wrap: anywhere; }
+.reminder-actions { display: flex; align-items: center; gap: 8px; }
+.reminder-actions .icon-btn { margin-left: auto; }
+.reminder-card .menu-items { top: auto; bottom: calc(100% + 4px); right: auto; left: 0; }
+#reminder-window { padding: 0; margin: 0; max-width: none; }
+#reminder-window > p { margin: 0; padding: 14px; }
+#reminder-window .reminder-card { position: static; width: auto; box-shadow: none; border: 0; border-radius: 0; gap: 4px; padding: 10px 14px 12px; }
+#reminder-window .reminder-card h2 { font-size: 12px; text-transform: uppercase; color: var(--muted); }
+#reminder-window .reminder-row strong { font-size: 16px; }
+.snooze-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.snooze-chips .chip { cursor: pointer; padding: 2px 8px; }
+.todo-dialog { width: min(540px, 94vw); }
+.todo-dialog form { display: grid; gap: 12px; }
+.todo-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.repeat-line { display: flex; flex-direction: row; align-items: center; gap: 6px; }
+.repeat-line[hidden] { display: none; }
+.repeat-line select { width: auto; }
+.clear-done { margin-top: 6px; }
+.time-chooser .dt-box, .chooser-lines { flex-basis: 100%; }
+.dt-box[hidden] { display: none; }
+.chooser-lines { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+#todo-notify[hidden] { display: none; }
+.dt-picker[hidden] { display: none; }
+.dt-picker { display: flex; flex-wrap: wrap; align-items: stretch; gap: 14px; width: fit-content; max-width: 100%; padding: 10px; background: light-dark(#f4f7fd, #161d2e); border: 2px solid var(--blue-solid); border-radius: 10px; box-shadow: 0 6px 20px rgba(20, 30, 60, .18); }
+.dt-cal { display: grid; gap: 6px; align-content: start; width: 236px; max-width: 100%; }
+.dt-side { display: flex; flex-direction: column; gap: 10px; width: 196px; max-width: 100%; }
+.dt-head { display: flex; align-items: center; justify-content: space-between; }
+.dt-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.dt-weekday { font-size: 11px; color: var(--muted); }
+.dt-day { min-height: 28px; padding: 0; background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+.dt-day.today { border-color: var(--blue-solid); font-weight: 700; }
+.dt-day.on { background: var(--blue-solid); border-color: var(--blue-solid); color: #fff; }
+.dt-day:disabled { opacity: .35; cursor: default; }
+.dt-time { display: grid; gap: 8px; justify-items: start; }
+.dt-clock { display: flex; align-items: center; gap: 3px; }
+.dt-time select { width: auto; min-width: 0; padding: 6px 2px; }
+.dt-mode { display: flex; gap: 4px; }
+.dt-mode .chip { cursor: pointer; }
+.dt-mode .chip[aria-pressed="true"] { background: var(--blue-solid); border-color: var(--blue-solid); color: #fff; }
+.dt-warning { margin: 0; }
+.todo-add-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; }
+.todo-existing { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: light-dark(#fff8e6, #2a2413); }
+.todo-existing ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.todo-existing li { display: flex; justify-content: space-between; gap: 10px; overflow-wrap: anywhere; }
+.todo-panel { display: grid; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.todo-panel h3 { font-size: 13px; }
+.todo-panel ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.todo-panel li { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: start; column-gap: 8px; overflow-wrap: anywhere; }
+.todo-panel li input[type="checkbox"] { width: 16px; height: 16px; margin: 2px 0 0; }
+.todo-panel li span { grid-column: 2; }
+.todo-panel button { justify-self: start; }
 
 /* ---- Home ---- */
 .home-search { display: flex; width: 100%; align-items: center; gap: 10px; margin: 16px 0 12px; padding: 12px 16px; font: inherit; color: var(--muted); background: var(--card); border: 1px solid var(--line); border-radius: 12px; cursor: pointer; text-align: left; }

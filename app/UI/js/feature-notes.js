@@ -5,6 +5,7 @@ registerFeature({
   id: 'notes',
   icons: { Note: '📝' },
   // notes are searched by the server: it is the one that reads their text
+  linkable: { type: 'note', load: async () => (await api('/api/notes')).map(n => ({ id: n.id, name: n.name, kind: 'Note', url: `/notes.html?note=${n.id}` })) },
   search: {
     order: 4, label: 'Notes', noun: 'note', icon: '📝', kinds: ['Note'],
     load: async () => [],

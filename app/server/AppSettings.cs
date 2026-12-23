@@ -35,6 +35,9 @@ static class AppSettings
     public static bool KeepLogFile { get; private set; }
     public static bool NoteTimestamps { get; private set; } = true;
     public static bool QuickStartSearch { get; private set; }
+    public static bool RemindInWindow { get; private set; } = true;
+    public static bool ReminderShowText { get; private set; } = true;
+    public static bool BrowserNotifications { get; private set; } = true;
     public static int NoteTimestampPauseMinutes { get; private set; } = DefaultPauseMinutes;
     public static int MaxRequestMegabytes { get; private set; } = DefaultRequestMegabytes;
     public static int VaultAutoLockMinutes { get; private set; } = DefaultAutoLockMinutes;
@@ -47,6 +50,7 @@ static class AppSettings
         KeepLogFile = false;
         NoteTimestamps = true;
         QuickStartSearch = false;
+        RemindInWindow = ReminderShowText = BrowserNotifications = true;
         NoteTimestampPauseMinutes = DefaultPauseMinutes;
         MaxRequestMegabytes = DefaultRequestMegabytes;
         VaultAutoLockMinutes = DefaultAutoLockMinutes;
@@ -63,6 +67,12 @@ static class AppSettings
                 NoteTimestamps = on.GetBoolean();
             if (doc.RootElement.TryGetProperty("quickStartSearch", out var quick) && quick.ValueKind is JsonValueKind.True or JsonValueKind.False)
                 QuickStartSearch = quick.GetBoolean();
+            if (doc.RootElement.TryGetProperty("remindInWindow", out var window) && window.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                RemindInWindow = window.GetBoolean();
+            if (doc.RootElement.TryGetProperty("reminderShowText", out var shown) && shown.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                ReminderShowText = shown.GetBoolean();
+            if (doc.RootElement.TryGetProperty("browserNotifications", out var notices) && notices.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                BrowserNotifications = notices.GetBoolean();
             if (doc.RootElement.TryGetProperty("noteTimestampPauseMinutes", out var minutes) && minutes.ValueKind == JsonValueKind.Number
                 && minutes.TryGetInt32(out var n) && n >= 1 && n <= MaxPauseMinutes)
                 NoteTimestampPauseMinutes = n;
@@ -121,6 +131,7 @@ static class AppSettings
     // Every setting that has a default, as it is written into the file.
     static (string Key, JsonNode Value)[] Defaults() =>
     [
+        ("remindInWindow", true), ("reminderShowText", true), ("browserNotifications", true),
         ("noteTimestamps", true), ("quickStartSearch", false), ("noteTimestampPauseMinutes", DefaultPauseMinutes), ("maxRequestMegabytes", DefaultRequestMegabytes),
         ("vaultAutoLockMinutes", DefaultAutoLockMinutes), ("keepLogFile", false),
     ];

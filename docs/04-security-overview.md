@@ -4,7 +4,7 @@
 
 ## What MyHandyBox is
 
-A small web app that runs on one person's computer and keeps bookmarks and notes in files there. There is no MyHandyBox server, account or cloud service,
+A small web app that runs on one person's computer and keeps bookmarks, notes and to-dos in files there. There is no MyHandyBox server, account or cloud service,
 and the program does not send your data to anyone: no telemetry and no update checks. MyHandyBox itself does not connect to the internet. It uses no third-party packages and never downloads one.
 The complete source code comes with it, so you can read it or scan it with any tool of your choice.
 
@@ -17,6 +17,8 @@ The complete source code comes with it, so you can read it or scan it with any t
 | Secrets in use | Shown in the browser only when you ask, and hidden again after 30 seconds and when secrets lock. Locked again after minutes without use |
 | Sharing | A file with passwords is encrypted as a whole with a sharing password (at least 10 characters) |
 | Log | No log file is kept unless you set `"keepLogFile": true`; then `app/logs/myhandybox.log` repeats what the window shows. Started without a window, the same text goes to a temporary file (`%TEMP%\myhandybox.log` or `/tmp/myhandybox.log`). Neither contains secrets or what you typed into a refused request, but they name folders and items, so read them before sharing |
+| Reminders | A to-do is not encrypted. Its text shows in the reminder card and in the small reminder window, so others who can see your screen can read it. **Settings** can keep the text out of browser notifications, or switch the window and the notifications off. A calendar file you save holds the text of your coming reminders and leaves this computer only if you move it |
+| Start at login | Off unless you switch it on; a small entry for your user only, with no administrator rights |
 | Backup | "Back up my data" downloads the data folder as a zip: secrets stay encrypted, everything else in it is readable, so treat the file like the data folder |
 | Data and code | Your data lives in a separate folder, outside the program folder |
 | Ready-to-run copy | For a fast start, MyHandyBox builds a copy on your computer from the source in this folder (`fast-start`), and builds it again when the source changes. If you have read or scanned the source and want to run exactly that, delete `fast-start.txt` and the `fast-start` folder |
@@ -29,7 +31,7 @@ by OWASP or anyone else.
 ## What it does not protect (please read)
 
 1. **Anyone who can reach your loopback address can use the app.** There is no sign-in, so other users or programs on the same computer (for example a shared or terminal server) could open it and, while secrets are unlocked, reveal them. Use it on a computer only you use.
-2. **Not encrypted:** notes and their pictures, and the readable parts of bookmarks (everything except the fields you lock).
+2. **Not encrypted:** notes and their pictures, and the readable parts of bookmarks (everything except the fields you lock), and your to-dos.
 3. **A weak master password is the weak point.** `vault.json` lets an attacker test guesses offline. Use a long, unique password and never share `vault.json`.
 4. **No tamper-proof record.** "Created / changed by" is the name typed on the Welcome page.
 5. **Unlocked means readable.** Lock when you step away.

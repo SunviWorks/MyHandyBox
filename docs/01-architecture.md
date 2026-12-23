@@ -9,7 +9,7 @@ the server reads and writes plain files in your **data folder**. There is no dat
  your browser  <--- http://127.0.0.1:8775 --->  MyHandyBox (a .NET program)  <--->  your data folder (files)
 ```
 
-It has two features, **Bookmarks** and **Quick Notes**, and what they share: search, tags, the recycle bin, the vault for secrets, Settings, backup.
+It has three features, **Bookmarks**, **Quick Notes** and **To-Do**, and what they share: search, tags, the recycle bin, the vault for secrets, Settings, backup.
 
 ## 2. Technology
 
@@ -35,6 +35,7 @@ The program uses no third-party library.
 <data folder>/
   bookmarks.json      your bookmarks (readable, except the fields you locked: those are encrypted)
   Notes/<title>/      one folder per note: note.md (the text), note.json, images/
+  todo.json           your to-dos and reminders (not encrypted)
   vault.json          what is needed to check your master password (never the password itself)
   tags.json           the shared list of tags
   metadata.json       settings about the data (the port, how many items Home lists)

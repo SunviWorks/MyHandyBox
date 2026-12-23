@@ -42,7 +42,7 @@ Console.WriteLine("==================================================");
 Console.WriteLine($"            {Product.Name} - {Product.Tagline}");
 Console.WriteLine($"            Developed by {Product.Developer}");
 Console.WriteLine("==================================================");
-AutoStart.ForThisComputer().Repair();                // "Start when I sign in" still points here after a move
+AutoStart.ForThisComputer().Repair();                // the start at login still points here after a move
 
 // The port: "port" in <data>/metadata.json, else in myhandybox.settings.json, else 8775. Read once; a change needs a restart.
 int port;

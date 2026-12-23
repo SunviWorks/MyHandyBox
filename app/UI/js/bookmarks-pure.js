@@ -2,6 +2,23 @@
 // Bookmarks logic that needs no DOM (unit-tested in tests/unit-test.js): a name suggested from an address, and reading
 // the bookmarks file that browsers export (Netscape bookmark format: bookmarks.html).
 
+// The ready-made sets of fields the bookmark dialog offers, the most used first. A field with isSecret starts locked (the person
+// can unlock it). `example` is shown in the empty box. `keepBlank`: the untouched first box stays, because the address goes there;
+// the other sets replace it, as they bring all their own fields. A field left empty is not saved.
+const BOOKMARK_SETS = (() => {
+  const signIn = [{ label: 'Username', example: 'Name or email you sign in with' }, { label: 'Password', isSecret: true }];
+  const day = 'For example 14 Mar 2030';
+  return [
+    { title: 'Login', keepBlank: true, fields: signIn },
+    { title: 'Bank account', fields: [{ label: 'Login page', example: 'https://…' }, ...signIn,
+      { label: 'Account name' }, { label: 'BSB' }, { label: 'Account number', isSecret: true }] },
+    { title: 'Passport', fields: [{ label: 'Given names' }, { label: 'Family name' }, { label: 'Passport number', isSecret: true },
+      { label: 'Date of issue', example: day }, { label: 'Place of issue' }, { label: 'Expiry date', example: day }, { label: 'Address' }] },
+    { title: 'Driver licence', fields: [{ label: 'Name' }, { label: 'Card number', isSecret: true }, { label: 'Licence number', isSecret: true },
+      { label: 'Expiry date', example: day }, { label: 'Address' }] },
+  ];
+})();
+
 // What a click on a value opens: the address itself when it is http(s), with https:// added when it starts with "www.";
 // '' for anything else (it is text to copy). BookmarkStore.IsOpenable is the server's same rule.
 function webAddress(text) {

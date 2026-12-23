@@ -18,7 +18,29 @@ development tools. It is published under the SunviWorks brand.
   Click a link to open it; click a text to copy it. Lock a field (the 🔒 button) and it is stored encrypted.
   You can bring in the bookmarks of your browser, and share some with another person.
 - **Quick Notes.** Write a note and it saves itself. Paste a screenshot straight into it. Make lists with boxes to tick.
-- **Search.** One search box (press **Ctrl+K**, or **⌘+K** on a Mac) finds your bookmarks and your notes.
+- **To-Do.** Type what you need to do and press Enter. Add a reminder if you want one, once or repeating: see [To-Do and reminders](#to-do-and-reminders).
+- **Search.** One search box (press **Ctrl+K**, or **⌘+K** on a Mac) finds your bookmarks, notes and to-dos.
+
+## To-Do and reminders
+
+Type what you need to do and press **Enter**. For a reminder, first choose **In 30 min**, **In 2 hours**, **Tomorrow 9:00**, **Next week** or
+**Pick date and time**. **Alert me** can remind you earlier (5 minutes to a week before), and **Repeat** makes it daily, on weekdays, weekly,
+monthly or yearly. **Remind me** on a bookmark or a note adds a to-do linked to it; a passport or licence bookmark with an expiry date can remind
+you three months before.
+
+When a reminder is due:
+
+| Where you are | What you see |
+|---|---|
+| Looking at MyHandyBox | A card at the bottom right of the page, with **Done**, **Snooze** and **✕** |
+| Anywhere else, with MyHandyBox running | A small window at the bottom right, on top of your other windows (on macOS and Linux a browser tab) |
+| MyHandyBox not running (also after **Quit**), or the computer off or asleep | Nothing at that moment. You are told when it next starts |
+
+- To be reminded also after you switch your computer on, turn on **Start MyHandyBox when I log in to this computer** (the Welcome page offers it, and it is in **☰ > Settings**).
+- **Browser notifications** are an extra pop-up while a MyHandyBox tab is open behind others. Your browser asks your permission; the Welcome page
+  and the To-Do page have an **Allow** button.
+- **📅 Calendar file** saves your coming reminders for the calendar on your phone, which can then remind you while this computer is off. It is a one-time copy.
+- **Settings > To-Do** switches the window or the notifications off, or keeps your words out of the notifications.
 
 ## What you need
 
@@ -39,14 +61,15 @@ and offers to open it. MyHandyBox needs nothing else. Details: [docs/03-prerequi
 `fast-start`, and uses it from then on. You do not have to do anything: it prepares a new one by itself after an update.
 
 The first time, a **Welcome** page asks two small things: your name, and where to keep your things (a folder; it suggests one and creates it for you).
-That is all. To stop MyHandyBox, choose **☰ > Quit** in the page.
+It also offers, if you like, to start MyHandyBox when you log in, and asks whether you want browser notifications for reminders. Whenever the Welcome page appears, it shows
+what is set now, so you can keep or change it. To stop MyHandyBox, choose **☰ > Quit** in the page.
 
-Want it to start by itself when you sign in, or to have an icon on your desktop? Both are one click in **☰ > Settings**.
+Want it to start by itself when you log in to your computer, or to have an icon on your desktop? Both are one click in **☰ > Settings**.
 
 ## Your passwords and secrets
 
 **Your data stays on your computer.** MyHandyBox is designed to work only on your computer. It does not send your bookmarks,
-notes or secrets to us or to anyone else. It has no telemetry, online account, cloud storage or automatic updates, and it
+notes, to-dos or secrets to us or to anyone else. It has no telemetry, online account, cloud storage or automatic updates, and it
 answers only your own computer.
 
 Other things work on their own, outside MyHandyBox: your web browser and its extensions, your operating system, the .NET
@@ -60,7 +83,7 @@ The first time you lock a field, MyHandyBox asks you to make a **master password
 
 - The master password is **never saved anywhere**. **MyHandyBox has no way to recover your locked secrets if you forget it**, and neither do we. Write it down and keep it in a safe place.
 - MyHandyBox locks your secrets again by itself after some minutes without use, and whenever you press **Lock**.
-- Notes and the other fields of a bookmark are **not** encrypted. Keep passwords in a locked bookmark field, not in a note.
+- Notes, to-dos and the other fields of a bookmark are **not** encrypted. Keep passwords in a locked bookmark field, not in a note.
 - You can change the master password in **Settings**.
 
 More: [docs/02-secret-management.md](docs/02-secret-management.md) and [docs/04-security-overview.md](docs/04-security-overview.md).
@@ -75,7 +98,7 @@ More: [docs/02-secret-management.md](docs/02-secret-management.md) and [docs/04-
 - To see where the data folder is, hover over the **MyHandyBox** logo, or choose **☰ > Open data folder**.
 - **Back up:** choose **☰ > Back up my data** and save the file somewhere safe. Secrets stay encrypted in it; the rest is readable, so keep it private.
 - **Move to another computer:** copy the data folder, install MyHandyBox there, and choose that folder in the Welcome page (or in **Settings**).
-- **Deleted something by mistake?** Bookmarks and notes go to a recycle bin first (**Settings > Deleted items**); you can also press **Undo** right after.
+- **Deleted something by mistake?** Bookmarks, notes and to-dos go to a recycle bin first (**Settings > Deleted items**); you can also press **Undo** right after.
 
 ## If something goes wrong
 
@@ -88,7 +111,7 @@ More: [docs/02-secret-management.md](docs/02-secret-management.md) and [docs/04-
 | A problem with a file in your data folder | MyHandyBox says which file. Nothing is overwritten; fix the file or restore your backup. |
 
 **Switching fast start off.** Delete the file `fast-start.txt` and the folder `fast-start`. MyHandyBox then prepares itself at every
-start, which takes a little longer. *Start when I sign in* and the desktop icon keep working. (Unzipping a new version puts the file
+start, which takes a little longer. *Start when I log in to this computer* and the desktop icon keep working. (Unzipping a new version puts the file
 back.) If your computer does not allow the ready-to-run copy, MyHandyBox simply starts the slower way by itself.
 
 **Log file.** MyHandyBox keeps none unless you ask for one. To find out why something fails, you can switch it on: open
@@ -100,7 +123,7 @@ Questions or problems: **myhandybox.support@gmail.com**
 ## Good to know
 
 - MyHandyBox listens on your own computer only (`127.0.0.1`). Do not make that address reachable from a network.
-- It is made for one person on one computer. Anyone who can use your signed-in computer can open MyHandyBox.
+- It is made for one person on one computer. Anyone who can use your computer while you are logged in can open MyHandyBox.
 - It runs on Windows, macOS and Linux.
 - MyHandyBox does not update itself and does not check for new versions. New versions are on the official page:
   <https://github.com/SunviWorks/MyHandyBox>
