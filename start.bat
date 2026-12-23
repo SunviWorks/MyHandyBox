@@ -100,7 +100,7 @@ echo How to install it: "%DP_HELP%"
 if "%MYHANDYBOX_NO_BROWSER%"=="1" exit /b 1
 if "%MYHANDYBOX_HIDDEN%"=="1" exit /b 1
 start "" "%DP_HELP%"
-echo After installing, double-click start.bat again.
+echo After installing, double-click start-hidden.bat again.
 pause
 exit /b 1
 

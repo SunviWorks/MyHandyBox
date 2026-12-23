@@ -83,6 +83,7 @@ function buildForm(status) {
     h('p', { class: 'muted small' }, 'It starts quietly, without a window.'),
     h('label', { class: 'check' }, onDesktop, `Put a ${PRODUCT.name} icon on my desktop`),
     h('p', { class: 'muted small' }, `Double-click it to open ${PRODUCT.name}, starting it first when it is not running.`),
+    status.canPin ? h('p', { class: 'muted small' }, 'To pin it to the taskbar: right-click the desktop icon, choose “Show more options”, then “Pin to taskbar”.') : null,
     offers.map(offer => offer.element));
 
   // ---- save

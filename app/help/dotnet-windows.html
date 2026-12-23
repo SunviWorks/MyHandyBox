@@ -12,6 +12,8 @@
     h1 { font-size: 1.5rem; }
     li { margin: 0 0 1rem; }
     .button { display: inline-block; margin-top: .4rem; padding: .6rem 1.4rem; border-radius: 10px; background: light-dark(#2357d2, #2357d2); color: light-dark(#fff, #fff); font-weight: 700; text-decoration: none; }
+    .source { display: block; font-size: .85rem; line-height: 1.5; color: light-dark(#4a5568, #aab6c8); }
+    .source a { color: light-dark(#2357d2, #8fb0ff); overflow-wrap: anywhere; }
     code { padding: .1rem .35rem; border-radius: 5px; background: light-dark(#e6ebf3, #223047); }
     pre { padding: .7rem 1rem; border-radius: 8px; background: light-dark(#e6ebf3, #223047); white-space: pre-wrap; }
   </style>
@@ -20,9 +22,11 @@
   <h1>One thing to install first</h1>
   <p>MyHandyBox needs <strong>.NET 10</strong>, a free program from Microsoft. You do this only once.</p>
   <ol>
-    <li>Click the button.<br><a class="button" href="https://aka.ms/dotnet/10.0/dotnet-sdk-win-x64.exe">Download .NET 10</a></li>
+    <li>Click the button.<br>
+      <span class="source">It downloads directly from Microsoft. You can also get the <strong>SDK</strong> from their website:
+      <a href="https://dotnet.microsoft.com/download/dotnet/10.0">dotnet.microsoft.com/download/dotnet/10.0</a></span><a class="button" href="https://aka.ms/dotnet/10.0/dotnet-sdk-win-x64.exe">Download .NET 10</a></li>
     <li>Open the downloaded file and click <strong>Install</strong>. If Windows asks for permission, say <strong>Yes</strong>.</li>
-    <li>Go back to the MyHandyBox folder and double-click <code>start.bat</code> again.</li>
+    <li>Go back to the MyHandyBox folder and double-click <code>start-hidden.bat</code> again. The first start takes a minute or two.</li>
   </ol>
 </body>
 </html>

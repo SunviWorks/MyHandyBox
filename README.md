@@ -60,7 +60,7 @@ Then:
 
 1. Click **Download**.
 2. Open the downloaded file and click **Install**. Say **Yes** if your computer asks for permission.
-3. Go back to the MyHandyBox folder and double-click **`start.bat`** again (macOS and Linux: open a new terminal window and run **`./start.sh`** again).
+3. Go back to the MyHandyBox folder and double-click **`start-hidden.bat`** again (macOS and Linux: open a new terminal window and run **`./start-hidden.sh`** again).
 
 Or download it yourself:
 
@@ -77,7 +77,7 @@ MyHandyBox needs nothing else. Details: [docs/03-prerequisites.md](docs/03-prere
 ## Start it
 
 1. Unzip the MyHandyBox folder anywhere you like.
-2. **Windows:** double-click **`start.bat`**. **macOS and Linux:** open a terminal in the folder and run **`./start.sh`**
+2. **Windows:** double-click **`start-hidden.bat`**. **macOS and Linux:** open a terminal in the folder and run **`./start-hidden.sh`**
    (if it says "permission denied", run `chmod +x *.sh` once).
 3. Your browser opens MyHandyBox at **<http://127.0.0.1:8775>**. The first start takes a little longer, because the program is being prepared.
 
@@ -85,7 +85,7 @@ MyHandyBox needs nothing else. Details: [docs/03-prerequisites.md](docs/03-prere
 `fast-start`, and uses it from then on. You do not have to do anything: it prepares a new one by itself after an update.
 
 The first time, a **Welcome** page asks two small things: your name, and where to keep your things (a folder; it suggests one and creates it for you).
-It also offers, if you like, to put a MyHandyBox icon on your desktop (then you never need `start.bat` again), to start MyHandyBox when you log in, and asks whether you want browser notifications for reminders. Whenever the Welcome page appears, it shows
+It also offers, if you like, to put a MyHandyBox icon on your desktop (then you never need the start file again), to start MyHandyBox when you log in, and asks whether you want browser notifications for reminders. Whenever the Welcome page appears, it shows
 what is set now, so you can keep or change it. To stop MyHandyBox, choose **☰ > Quit** in the page.
 
 Want it to start by itself when you log in to your computer, or to have an icon on your desktop? Both are one click in **☰ > Settings**.
@@ -131,7 +131,7 @@ More: [docs/02-secret-management.md](docs/02-secret-management.md) and [docs/04-
 |---|---|
 | "The .NET 10 SDK is required" | Install the .NET 10 SDK, then open a **new** window and start again. |
 | "Could not start on port 8775" | MyHandyBox may already be running (open <http://127.0.0.1:8775>), or another program uses that port. Stop it with `stop.bat` / `./stop.sh`, or choose another port in **Settings > Data & network**. |
-| The page says it has stopped | Start it again with `start.bat` / `./start.sh`. |
+| The page says it has stopped | Start it again with `start-hidden.bat` / `./start-hidden.sh`. |
 | Something is wrong after moving the folder to another computer, or you just want a clean start | Stop MyHandyBox, delete the `fast-start` folder and start again. It is prepared again; nothing of yours is in it. |
 | A problem with a file in your data folder | MyHandyBox says which file. Nothing is overwritten; fix the file or restore your backup. |
 

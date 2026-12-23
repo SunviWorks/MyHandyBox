@@ -62,7 +62,7 @@ if [ -z "$FAST" ]; then
     HELP="$(pwd)/help/$PAGE"
     echo "How to install it: $HELP"
     [ "$MYHANDYBOX_HIDDEN" = "1" ] || open_page "$HELP"
-    echo "After installing, run ./start.sh again."
+    echo "After installing, run ./start-hidden.sh again."
     exit 1
   fi
 

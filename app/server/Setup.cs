@@ -32,6 +32,7 @@ static class Setup
             ["dataFolder"] = Paths.DataDirChosen ? Paths.DataDir : null,
             ["startAtLogin"] = AutoStart.ForThisComputer().State().On,
             ["desktopShortcut"] = DesktopShortcut.ForThisComputer().Exists,
+            ["canPin"] = OperatingSystem.IsWindows(),
             ["userName"] = AppSettings.UserName,
             ["suggestedName"] = SuggestedName(),
             ["minNameLength"] = AppSettings.MinNameLength, ["maxNameLength"] = AppSettings.MaxNameLength,
