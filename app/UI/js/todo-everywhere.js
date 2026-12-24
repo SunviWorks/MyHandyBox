@@ -236,11 +236,15 @@ function reminderRow(item, targets, inWindow) {
 }
 
 // The small window takes the size of what it shows (a browser already running ignores a size asked for at the start).
+// The title bar is measured once, before the first resize: while a resize is taking effect, the window's outer size is
+// already the new one and the page's still the old one, and their difference says nothing.
+let reminderTitleBar;
 function fitReminderWindow() {
   if (typeof ResizeObserver !== 'function') return;
   requestAnimationFrame(() => {
-    const size = reminderWindowSize(document.querySelector('main').getBoundingClientRect().height, window.outerHeight - window.innerHeight, window.screen);
-    window.resizeTo(size.width, size.height);
+    reminderTitleBar ??= window.outerHeight - window.innerHeight;
+    const size = reminderWindowSize(document.querySelector('main').getBoundingClientRect().height, reminderTitleBar, window.screen);
+    if (size.width !== window.outerWidth || size.height !== window.outerHeight) window.resizeTo(size.width, size.height);
     window.moveTo(size.left, size.top);
   });
 }
@@ -304,6 +308,11 @@ async function checkReminders() {
 
 document.addEventListener('DOMContentLoaded', () => {
   if (window.self !== window.top || location.pathname.startsWith('/setup')) return;      // not in a frame, not before the first run is done
+  // The browser chooses the size the small window opens at (often a big one): shrink at once, not only when the list has come.
+  if (document.body.dataset.reminderWindow !== undefined) {
+    document.querySelector('main').append(h('p', { class: 'muted' }, 'Loading…'));
+    fitReminderWindow();
+  }
   const check = () => checkReminders().catch(() => {});       // silent-ok: asked again shortly; a page that cannot reach the product says so from its own calls
   const poll = async () => { await check(); setTimeout(poll, REMINDER_POLL_MS); };
   document.addEventListener('todo-changed', check);

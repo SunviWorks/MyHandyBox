@@ -52,7 +52,7 @@ When a reminder is due:
 | Where you are | What you see |
 |---|---|
 | Looking at MyHandyBox | A card at the bottom right of the page, with **Done**, **Snooze** and **✕** |
-| Anywhere else (another program or tab), with MyHandyBox running | A small window at the bottom right, on top of your other windows (on macOS and Linux a browser tab) |
+| Anywhere else (another program or tab), with MyHandyBox running | A small window at the bottom right, on top of your other windows (your browser may open it larger for a moment; on macOS and Linux it is a browser tab) |
 | MyHandyBox not running (also after **Quit**), or the computer off or asleep | Nothing at that moment. You are told when it next starts |
 
 - To be reminded also after you switch your computer on, turn on **Start MyHandyBox when I log in to this computer** (the Welcome page offers it, and it is in **☰ > Settings**).
