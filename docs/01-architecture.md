@@ -11,6 +11,8 @@ the server reads and writes plain files in your **data folder**. There is no dat
 
 It has three features, **Bookmarks**, **Quick Notes** and **To-Do**, and what they share: search, tags, the recycle bin, the vault for secrets, Settings, backup.
 
+A web app manifest and an icon let a browser install the page as an app; the number of due to-dos is then also shown on that icon.
+
 ## 2. Technology
 
 | Choice | Why |

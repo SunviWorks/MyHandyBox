@@ -202,6 +202,7 @@ const reminders = { shown: null, announced: new Set(), notify: true };       // 
 function showCount(count) {
   // in the title too, so the tab and the taskbar button say it while the person is elsewhere (not the small window: its title finds it)
   if (document.body.dataset.reminderWindow === undefined) document.title = (count ? `(${count}) ` : '') + document.title.replace(/^\(\d+\) /, '');
+  window.showAppBadge?.(count);      // todo-badge.js; not loaded by a program that was not restarted after an update
   for (const link of document.querySelectorAll('.topbar .nav a[href="/todo.html"], .app-menu .menu-link[href="/todo.html"]')) {
     if (count) link.dataset.count = count;
     else delete link.dataset.count;

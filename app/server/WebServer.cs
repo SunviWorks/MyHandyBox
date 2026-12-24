@@ -355,11 +355,12 @@ partial class WebServer
             ".css" => "text/css; charset=utf-8",
             ".js" => "text/javascript; charset=utf-8",
             ".svg" => "image/svg+xml",
+            ".webmanifest" => "application/manifest+json; charset=utf-8",
             _ => "application/octet-stream",
         };
 
-        // Every page gets this run's token so its JavaScript can call the API.
-        var bytes = extension == ".html"
+        // Every page gets this run's token so its JavaScript can call the API; the app manifest and icon get the name the same way.
+        var bytes = extension is ".html" or ".webmanifest" || Path.GetFileName(full) == "app-icon.svg"      // these carry the name too
             ? Encoding.UTF8.GetBytes(FillPage(await File.ReadAllTextAsync(full), Path.GetFileName(full)))
             : await File.ReadAllBytesAsync(full);
 

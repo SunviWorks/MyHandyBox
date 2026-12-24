@@ -40,6 +40,12 @@ you three months before.
 - **Tags:** add them as you add a to-do, or later with **⋯ > Edit**. The tags above the list show one at a time, and search finds them.
 - **Pin:** **⋯ > Pin** keeps a to-do at the top under **Pinned**, whenever it is due. It is in the Pinned box on Home too.
 - **Delete several:** choose **Select**, tick them and choose **Delete**. One **Undo** brings them all back. Quick Notes has the same button.
+- **A number on the app's icon (optional):** in Edge choose **⋯ > Apps > Install this site as an app** (Chrome: **⋮ > Cast, save and share >
+  Install page as app**; Safari: **File > Add to Dock**) and use that icon. It carries the number of due to-dos while the app is open,
+  minimised or not; how it looks is up to your browser and computer. MyHandyBox itself must be running. In Chrome the number shows while the
+  app is open; Edge was seen to keep it after the app was closed. No number on Windows 11? In **Settings > Personalisation > Taskbar > Taskbar
+  behaviours** switch **Show badges on taskbar apps** on and set **Show smaller taskbar buttons** to **Never**; in **Settings > System > Focus**
+  switch **Hide badges on taskbar apps** off.
 
 When a reminder is due:
 

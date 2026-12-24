@@ -1,0 +1,11 @@
+{
+  "name": "__PRODUCT_NAME__",
+  "short_name": "__PRODUCT_NAME__",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2458d3",
+  "icons": [{ "src": "/app-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

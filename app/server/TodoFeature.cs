@@ -13,7 +13,7 @@ sealed class TodoFeature : Feature
     public override string? Page => "/todo.html";
     public override string NavLabel => "To-Do";
     // todo-everywhere.js is on every page: it shows a due reminder wherever the person is.
-    public override IReadOnlyList<string> Scripts => ["todo-pure.js", "todo-picker.js", "feature-todo.js", "todo-everywhere.js"];
+    public override IReadOnlyList<string> Scripts => ["todo-pure.js", "todo-picker.js", "feature-todo.js", "todo-badge.js", "todo-everywhere.js"];
 
     public override void Create(AppServices services)
     {
