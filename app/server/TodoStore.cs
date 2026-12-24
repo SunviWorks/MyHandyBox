@@ -3,7 +3,7 @@
 //
 // To-Do items: <data folder>/todo.json = { "items": [ ... ] }.
 //
-// An item is one line of text, optionally a moment to be reminded ("due", UTC, like 2026-12-22T09:30:00Z) and optionally a
+// An item is one line of text, optionally tags and a pin, optionally a moment to be reminded ("due", UTC, like 2026-12-22T09:30:00Z) and optionally a
 // link to one other thing ({ type, id }: the pages know what the types are and what each thing is called).
 // An item RINGS while it is due, not done and not dismissed. Dismissing and "the window was opened" are remembered by the due
 // moment they were about, so a new moment (snooze, edit) rings again by itself.
@@ -28,6 +28,8 @@ class TodoItem : IAudited
     public string Text { get; set; } = "";
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Due { get; set; }
     public bool Done { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<string>? Tags { get; set; }     // none = not written
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Pinned { get; set; }         // stays at the top of the list
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? At { get; set; }             // the time of the thing, when the reminder is before it
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? Lead { get; set; }              // how many minutes before
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Repeat { get; set; }         // one of TodoStore.Repeats
@@ -94,9 +96,18 @@ class TodoStore
             item.Anchor = repeat == null ? null : item.Repeat == repeat && item.Due == due && item.At == at ? item.Anchor ?? at ?? due : at ?? due;
             if (item.Due != due) item.SetAt = DateTime.UtcNow.ToString(Format);
             (item.Text, item.Due, item.Link, item.Repeat, item.At, item.Lead) = (text, due, link, repeat, at, lead);
+            if (input.Tags != null) item.Tags = CleanTags(input.Tags);          // not sent = as they were; sent empty = none
             Write(Paths.TodoFile, all);
             return item.Id;
         }
+    }
+
+    public void SetPinned(string id, bool pinned) => Change(id, item => item.Pinned = pinned);
+
+    static List<string>? CleanTags(IEnumerable<string> tags)
+    {
+        var clean = tags.Select(t => (t ?? "").Trim()).Where(t => t != "").Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return clean.Count == 0 ? null : clean;
     }
 
     // Returns the next time of a repeating item that was ticked (it stays open), otherwise null.

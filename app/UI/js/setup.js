@@ -45,12 +45,9 @@ function buildForm(status) {
       if (asked !== folder.value) return;                  // typed on: a later look answers
       data.changed = status.needsFolder || !result.current;
       data.existing = data.changed && Boolean(result.foundExisting);
-      const moved = status.dataFolder && data.changed ? ' Nothing is moved: what is in the folder used now stays there.' : '';
       folderNote.className = 'small ' + (result.problem ? 'error-text' : 'muted');
       folderNote.textContent = result.problem
-        ?? (result.current ? 'This is the folder in use now.'
-          : result.foundExisting ? `Found existing ${PRODUCT.name} data here: what it holds is used.${moved}`
-          : result.fullPath ? `Will be created if it does not exist: ${result.fullPath}${moved}` : '');
+        ?? (result.current ? 'This is the folder in use now.' : result.fullPath ? folderNews(result, Boolean(status.dataFolder)) : '');
     } catch (error) {                                      // not looked at: what was typed is still what is meant
       data.changed = status.needsFolder || asked !== status.dataFolder;
       data.existing = false;

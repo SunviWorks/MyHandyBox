@@ -26,6 +26,8 @@ sealed class TodoFeature : Feature
         }));
     }
 
+    public override IEnumerable<string> UsedTags(AppServices services) => services.Todo.List().SelectMany(i => i.Tags ?? []);
+
     public override void Tick(AppServices services, string url) => services.Get<ReminderScheduler>().Tick(url);
 
     public override Task<bool> RouteAsync(WebServer server, HttpListenerRequest request, HttpListenerResponse response, string route) =>

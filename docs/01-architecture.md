@@ -35,7 +35,7 @@ The program uses no third-party library.
 <data folder>/
   bookmarks.json      your bookmarks (readable, except the fields you locked: those are encrypted)
   Notes/<title>/      one folder per note: note.md (the text), note.json, images/
-  todo.json           your to-dos and reminders (not encrypted)
+  todo.json           your to-dos, their tags, pins and reminders (not encrypted)
   vault.json          what is needed to check your master password (never the password itself)
   tags.json           the shared list of tags
   metadata.json       settings about the data (the port, how many items Home lists)

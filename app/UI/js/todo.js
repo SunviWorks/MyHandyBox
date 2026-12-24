@@ -3,13 +3,23 @@
 // The dialog, the chips and the link names are in todo-everywhere.js; the times and groups in todo-pure.js.
 
 const $ = id => document.getElementById(id);
-const GROUPS = [['overdue', 'Overdue'], ['today', 'Today'], ['upcoming', 'Upcoming'], ['nodate', 'No date'], ['done', 'Done']];
+const GROUPS = [['pinned', 'Pinned'], ['overdue', 'Overdue'], ['today', 'Today'], ['upcoming', 'Upcoming'], ['nodate', 'No date'], ['done', 'Done']];
 const REDRAW_MS = 60000;              // "In 25 min" and the groups move with the clock
 let todos = [];
 let targets = new Map();
 let doneOpen = false;
 let wanted = null;                    // the item a link from Home or the search asked for
 let loadNumber = 0;                   // an older, slower answer must not replace a newer one
+let selecting = false;                // several at once: the box of a row then ticks it for Delete, not as done
+const picked = new Set();
+let activeTag = '';                   // the chosen chip: only what carries it is listed
+const tagPicker = tagFilter($('todo-tags'), { onPick: tag => { activeTag = activeTag === tag ? '' : tag; render(); } });
+let knownTags = [], tags = null;      // the tags box of the add form
+function freshTagBox() {
+  tags = tagInput([], knownTags);
+  tags.element.querySelector('input').setAttribute('aria-label', 'Tags');
+  $('todo-tag-input').replaceChildren(tags.element);
+}
 
 let chooser = null;
 chooser = timeChooser({ onChange: () => showChosen() });
@@ -27,28 +37,35 @@ $('todo-add').addEventListener('submit', async event => {
   event.preventDefault();
   const box = $('todo-text');
   try {
-    await saveTodo({ text: box.value, ...chooser.times(), repeat: chooser.repeat() });
+    await saveTodo({ text: box.value, ...chooser.times(), repeat: chooser.repeat(), tags: tags.getTags() });
     $('todo-error').textContent = '';
     box.value = '';
     chooser.reset();
+    freshTagBox();
     box.focus();
     todoChanged();
   } catch (error) { $('todo-error').textContent = error.message; }
 });
 
 function row(item, group) {
-  const tick = h('input', { type: 'checkbox', checked: item.done, onchange: () => completeTodo(item, tick.checked) });
-  aria(tick, { label: `Done: ${item.text}` });
+  const tick = h('input', { type: 'checkbox', checked: selecting ? picked.has(item.id) : item.done,
+    onchange: () => {
+      if (!selecting) return completeTodo(item, tick.checked);
+      if (tick.checked) picked.add(item.id); else picked.delete(item.id);
+      updateSelection();
+    } });
+  aria(tick, { label: `${selecting ? 'Select' : 'Done'}: ${item.text}` });
   const remove = () => changeTodo(async () => {
     await api('/api/todo/delete', { id: item.id });
     showToast('Deleted.', { actionLabel: 'Undo', onAction: () => changeTodo(() => api('/api/todo/restore', { id: item.id })) });
   });
-  const more = actionMenu('⋯', `Edit, duplicate or delete: ${item.text}`, [{ text: 'Edit', onclick: () => todoDialog({ item }) }, { text: 'Duplicate', onclick: () => todoDialog({ copyOf: item }) }, { text: 'Delete', onclick: remove, danger: true }]);
+  const pin = () => changeTodo(() => api('/api/todo/pin', { id: item.id, pinned: !item.pinned }));
+  const more = actionMenu('⋯', `Edit, pin, duplicate or delete: ${item.text}`, [{ text: 'Edit', onclick: () => todoDialog({ item }) }, { text: pinLabelParts(item.pinned), title: item.pinned ? 'Unpin' : 'Keep it at the top of the list', onclick: pin }, { text: 'Duplicate', onclick: () => todoDialog({ copyOf: item }) }, { text: 'Delete', onclick: remove, danger: true }]);
   const element = h('li', { class: `todo-row ${group}` }, tick,
-    h('div', { class: 'todo-main' }, h('span', { class: 'todo-text' }, item.text),
-      h('span', { class: 'todo-meta' }, item.due && !item.done ? h('span', { class: 'todo-due small' }, `${group === 'overdue' ? '⚠' : '🔔'} ${whenText(item)}`) : null, item.repeat ? h('span', { class: 'todo-due small' }, `🔁 ${REPEAT_LABELS[item.repeat]}`) : null, linkView(item, targets))),
-    group === 'overdue' ? snoozeMenu(due => changeTodo(() => api('/api/todo/snooze', { id: item.id, due }))) : null,
-    more);
+    h('div', { class: 'todo-main' }, h('span', {}, pinnedMark(item.pinned), h('span', { class: 'todo-text' }, item.text)),
+      h('span', { class: 'todo-meta' }, item.due && !item.done ? h('span', { class: 'todo-due small' }, `${group === 'overdue' ? '⚠' : '🔔'} ${whenText(item)}`) : null, item.repeat ? h('span', { class: 'todo-due small' }, `🔁 ${REPEAT_LABELS[item.repeat]}`) : null, linkView(item, targets), itemTags(item.tags ?? [], []))),
+    group === 'overdue' && !selecting ? snoozeMenu(due => changeTodo(() => api('/api/todo/snooze', { id: item.id, due }))) : null,
+    selecting ? null : more);
   element.dataset.id = item.id;
   return element;
 }
@@ -65,21 +82,63 @@ $('todo-calendar').addEventListener('click', async () => {
 
 function render() {
   const list = $('todo-list');
+  for (const id of picked) if (!todos.some(item => item.id === id)) picked.delete(id);
+  updateSelection();
   const focused = list.contains(document.activeElement) ? document.activeElement.closest('.todo-row')?.dataset.id : null;
   const now = new Date();
+  // the chips are the tags in use; the chosen one narrows the list
+  if (activeTag && !todos.some(item => item.tags?.includes(activeTag))) activeTag = '';
+  tagPicker.update(tagCounts(todos.map(item => ({ tags: item.tags ?? [] }))), activeTag);
+  const listed = activeTag ? todos.filter(item => item.tags?.includes(activeTag)) : todos;
+  // pinned ones are together at the top, whenever they are due; a done one is under Done
+  const sectionOf = item => (item.pinned && !item.done ? 'pinned' : groupOf(item, now));
   const sections = GROUPS.map(([key, title]) => {
-    const items = todos.filter(item => groupOf(item, now) === key)
+    const items = listed.filter(item => sectionOf(item) === key)
       .sort((a, b) => (key === 'done' ? (b.doneAt ?? '').localeCompare(a.doneAt ?? '') : (a.at ?? a.due ?? a.createdAt ?? '').localeCompare(b.at ?? b.due ?? b.createdAt ?? '')));
     if (!items.length) return null;
-    const rows = h('ul', {}, items.map(item => row(item, key)));
+    const rows = h('ul', {}, items.map(item => row(item, groupOf(item, now))));      // looks and snoozes by when it is due
     if (key !== 'done') return h('section', { class: `todo-group ${key}` }, h('h2', {}, title), rows);
-    const done = h('details', { class: 'todo-group done', open: doneOpen || items.some(item => item.id === wanted) }, h('summary', {}, `${title} (${items.length})`), rows, h('button', { type: 'button', class: 'btn small clear-done', onclick: clearDone }, 'Clear done'));
+    const done = h('details', { class: 'todo-group done', open: doneOpen || items.some(item => item.id === wanted) }, h('summary', {}, `${title} (${items.length})`), rows, selecting ? null : h('button', { type: 'button', class: 'btn small clear-done', onclick: clearDone }, 'Clear done'));
     done.addEventListener('toggle', () => { doneOpen = done.open; });
     return done;
   }).filter(Boolean);
   list.replaceChildren(...(sections.length ? sections : [h('p', { class: 'muted' }, 'Nothing to do yet. Type above and press Enter.')]));
   if (focused) list.querySelector(`.todo-row[data-id="${CSS.escape(focused)}"] input`)?.focus({ preventScroll: true });
 }
+
+function updateSelection() {
+  $('todo-select-bar').hidden = !selecting;
+  $('todo-select-text').textContent = `${picked.size} selected`;
+  $('delete-todos').disabled = picked.size === 0;
+  $('todo-select').setAttribute('aria-pressed', String(selecting));
+}
+
+function setSelecting(on) {
+  selecting = on;
+  picked.clear();
+  render();
+}
+
+// what is on screen: a row folded away under Done is not ticked behind the person's back
+const shownRows = () => [...$('todo-list').querySelectorAll('.todo-row')].filter(row => !row.closest('details:not([open])'));
+
+async function deletePicked() {
+  const chosen = todos.filter(item => picked.has(item.id));
+  if (!chosen.length) return;
+  $('delete-todos').disabled = true;
+  await deleteMany(chosen, {
+    noun: 'to-do',
+    remove: async item => { await api('/api/todo/delete', { id: item.id }); picked.delete(item.id); },
+    restore: item => api('/api/todo/restore', { id: item.id }),
+    refresh: () => { todoChanged(); return load(); },
+  });
+  updateSelection();
+}
+
+$('todo-select').addEventListener('click', () => setSelecting(!selecting));
+$('done-selecting-todos').addEventListener('click', () => setSelecting(false));
+$('select-all-todos').addEventListener('click', () => { shownRows().forEach(row => picked.add(row.dataset.id)); render(); });
+$('delete-todos').addEventListener('click', () => void deletePicked());
 
 async function load() {
   const number = ++loadNumber;
@@ -103,6 +162,8 @@ setInterval(() => { if (!$('todo-list').contains(document.activeElement)) render
 (async () => {
   wanted = takeQuery('item');
   const fresh = takeQuery('new');
+  knownTags = await api('/api/tags').catch(() => []);      // silent-ok: without suggestions, tags can still be typed
+  freshTagBox();
   await reload();
   const found = wanted && [...$('todo-list').querySelectorAll('.todo-row')].find(element => element.dataset.id === wanted);
   if (found) {

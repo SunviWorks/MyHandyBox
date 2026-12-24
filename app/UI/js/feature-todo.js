@@ -6,9 +6,9 @@ registerFeature({
   id: 'todo',
   icons: { 'To-Do': '✅' },
   search: {
-    order: 4.5, label: 'To-Do', noun: 'to-do', icon: '✅', tags: false, kinds: ['To-Do'],          // to-dos carry no tags
+    order: 4.5, label: 'To-Do', noun: 'to-do', icon: '✅', kinds: ['To-Do'],
     async load() {
-      return (await api('/api/todo')).filter(item => !item.done).map(item => ({ kind: 'To-Do', name: item.text, text: item.text.toLowerCase(), url: `/todo.html?item=${item.id}` }));
+      return (await api('/api/todo')).filter(item => !item.done).map(item => ({ kind: 'To-Do', name: item.text, text: [item.text, ...(item.tags ?? [])].join(' ').toLowerCase(), url: `/todo.html?item=${item.id}` }));
     },
   },
   quitNote: { text: async () => quitText(await api('/api/todo'), new Date(), PRODUCT.name) },
@@ -21,10 +21,10 @@ registerFeature({
       const items = await api('/api/todo');
       const now = new Date();
       const order = ['overdue', 'today', 'upcoming', 'nodate'];
-      const open = items.filter(item => !item.done).sort((a, b) => order.indexOf(groupOf(a, now)) - order.indexOf(groupOf(b, now)) || (a.at ?? a.due ?? '').localeCompare(b.at ?? b.due ?? ''));
+      const open = items.filter(item => !item.done && !item.pinned).sort((a, b) => order.indexOf(groupOf(a, now)) - order.indexOf(groupOf(b, now)) || (a.at ?? a.due ?? '').localeCompare(b.at ?? b.due ?? ''));
       return {
         count: items.length,
-        pinned: [],
+        pinned: items.filter(item => item.pinned && !item.done).map(item => ({ kind: 'To-Do', name: item.text, href: `/todo.html?item=${item.id}`, changed: item.updatedAt ?? item.createdAt ?? '' })),
         rows: open.map(item => ({ name: item.text, href: `/todo.html?item=${item.id}`, note: item.due ? dueText(item.at ?? item.due, now) : '' })),
       };
     },

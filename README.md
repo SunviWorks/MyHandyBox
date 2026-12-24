@@ -18,13 +18,14 @@ development tools. It is published under the SunviWorks brand.
   Click a link to open it; click a text to copy it. Lock a field (the 🔒 button) and it is stored encrypted.
   You can bring in the bookmarks of your browser, and share some with another person.
 - **Quick Notes.** Write a note and it saves itself. Paste a screenshot straight into it. Make lists with boxes to tick.
-- **To-Do.** Type what you need to do and press Enter. Add a reminder if you want one, once or repeating: see [To-Do and reminders](#to-do-and-reminders).
+- **To-Do.** Type what you need to do and press Enter. Add tags, pin what matters to the top, or **Select** several to delete together. Add a reminder if you want one, once or repeating: see [To-Do and reminders](#to-do-and-reminders).
 - **Search.** One search box (press **Ctrl+K**, or **⌘+K** on a Mac) finds your bookmarks, notes and to-dos.
 
 ## Handy to know while working
 
 - **Notes:** one Enter is a new line in Preview. The title and toolbar stay at the top of a long note, **Pin** and **Copy** at the bottom.
-- **Bookmarks:** **Export** saves the ticked bookmarks, or all that are shown when none is ticked. **🗑 Delete** removes the ticked ones together, with one **Undo**.
+- **Bookmarks:** **Export** saves the ticked bookmarks, or all that are shown when none is ticked. **🗑 Delete** removes the ticked ones together, with one **Undo**; **Select** does the same for notes and to-dos.
+- **Data folder:** when you type another one, you are told whether it holds your data or is new and empty.
 - The browser tab shows how many reminders are due.
 - **☰ > About** shows which folder is running, in amber when it is under Downloads.
 - The Bookmarks heading and its buttons stay in view while you scroll.
@@ -35,6 +36,10 @@ Type what you need to do and press **Enter**. For a reminder, first choose **In 
 **Pick date and time**. **Alert me** can remind you earlier (5 minutes to a week before), and **Repeat** makes it daily, on weekdays, weekly,
 monthly or yearly. **Remind me** on a bookmark or a note adds a to-do linked to it; a passport or licence bookmark with an expiry date can remind
 you three months before.
+
+- **Tags:** add them as you add a to-do, or later with **⋯ > Edit**. The tags above the list show one at a time, and search finds them.
+- **Pin:** **⋯ > Pin** keeps a to-do at the top under **Pinned**, whenever it is due. It is in the Pinned box on Home too.
+- **Delete several:** choose **Select**, tick them and choose **Delete**. One **Undo** brings them all back. Quick Notes has the same button.
 
 When a reminder is due:
 

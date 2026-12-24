@@ -315,26 +315,16 @@ async function remove(b) {
 async function deleteSelected() {
   const picked = shown.filter(b => selected.has(b.id));
   if (!picked.length) return;
-  const button = $('delete-selected'), gone = [], failed = [];
+  const button = $('delete-selected');
   button.disabled = true;                                          // a second click would delete what is already on its way
   try {
-    for (const b of picked) {
-      try { await api('/api/bookmarks/delete', { id: b.id }); gone.push(b); selected.delete(b.id); }
-      catch (error) { failed.push(error.message); }
-    }
-    await load();
-  } catch (error) { failed.push(error.message); }
-  finally { button.disabled = false; }
-  if (gone.length) showToast(`Deleted ${gone.length} bookmark${gone.length === 1 ? '' : 's'}.`, {
-    actionLabel: 'Undo', ms: 10000,
-    onAction: async () => {
-      try {
-        for (const b of gone) await api('/api/bookmarks/restore', { id: b.id });
-      } catch (error) { showError(error.message); }
-      await load().catch(error => showError(error.message));
-    },
-  });
-  if (failed.length) showError(`${failed.length} could not be deleted: ${failed[0]}`);
+    await deleteMany(picked, {
+      noun: 'bookmark',
+      remove: async b => { await api('/api/bookmarks/delete', { id: b.id }); selected.delete(b.id); },
+      restore: b => api('/api/bookmarks/restore', { id: b.id }),
+      refresh: load,
+    });
+  } finally { button.disabled = false; }
 }
 
 // ---- Ticked bookmarks: open all their links in new tabs.

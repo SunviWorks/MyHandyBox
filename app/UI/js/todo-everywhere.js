@@ -19,21 +19,23 @@ function askToNotify() {
 const whenText = item => `${dueText(item.at ?? item.due, new Date())}${item.lead ? ` · 🔔 ${leadText(item.lead)}` : ''}`;
 
 // Saves a to-do. Throws with a message for the person.
-async function saveTodo({ id, text, due, at, repeat, link }) {
+async function saveTodo({ id, text, due, at, repeat, link, tags }) {      // tags not given = left as they are
   if (due) askToNotify();
-  await api('/api/todo', { id: id ?? '', text, due: due || null, at: at ?? null, repeat: repeat || null, link: link ?? null });
+  await api('/api/todo', { id: id ?? '', text, due: due || null, at: at ?? null, repeat: repeat || null, link: link ?? null, tags: tags ?? null });
 }
 
 // Add (text, link), edit (item) or duplicate (copyOf) a to-do in a dialog.
-function todoDialog({ item, copyOf, text = '', link, picked, note } = {}) {
+async function todoDialog({ item, copyOf, text = '', link, picked, note } = {}) {
   const from = item ?? copyOf;
+  const tags = tagInput(from?.tags ?? [], await api('/api/tags').catch(() => []));      // silent-ok: without suggestions, tags can still be typed
+  tags.element.querySelector('input').setAttribute('aria-label', 'Tags');
   const what = h('input', { value: from?.text ?? text, autocomplete: 'off', maxLength: 500 });
   // a copy keeps the time only if it is still to come, or the item repeats
   const kept = item || copyOf?.repeat || new Date(copyOf?.at ?? copyOf?.due ?? 0) > new Date() ? from : undefined;
   const when = timeChooser({ kept, repeat: from?.repeat ?? '', picked });
   const error = h('div', { class: 'error-text', role: 'alert' });
   const title = item ? 'Edit to-do' : copyOf ? 'Duplicate to-do' : 'Remind me';
-  const form = h('form', { method: 'dialog' }, h('h3', {}, title), note ? h('p', { class: 'muted small' }, note) : null, h('label', {}, 'What', what), when.element, error,
+  const form = h('form', { method: 'dialog' }, h('h3', {}, title), note ? h('p', { class: 'muted small' }, note) : null, h('label', {}, 'What', what), when.element, tags.element, error,
     h('div', { class: 'buttons' }, h('button', { class: 'btn primary', value: 'ok' }, 'Save'), h('button', { class: 'btn', value: 'cancel' }, 'Cancel')));
   const dialog = h('dialog', { class: 'todo-dialog' }, form);
   if (link && !from) void showExisting(dialog, form, link);
@@ -42,7 +44,7 @@ function todoDialog({ item, copyOf, text = '', link, picked, note } = {}) {
     if (event.submitter?.value === 'cancel') return;
     event.preventDefault();
     try {
-      await saveTodo({ id: item?.id, text: what.value, ...when.times(), repeat: when.repeat(), link: from ? from.link : link });
+      await saveTodo({ id: item?.id, text: what.value, ...when.times(), repeat: when.repeat(), link: from ? from.link : link, tags: tags.getTags() });
       dialog.close('ok');
       if (!item) showToast('Added to To-Do.');
       todoChanged();

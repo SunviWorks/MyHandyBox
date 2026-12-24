@@ -72,6 +72,9 @@ async function loadList() {
   if (activeTag && !found.some(n => n.tags.includes(activeTag))) activeTag = '';
   tagPicker.update(tagCounts(found), activeTag);
   const notes = activeTag ? found.filter(n => n.tags.includes(activeTag)) : found;
+  listed = notes;
+  for (const id of picked) if (!notes.some(n => n.id === id)) picked.delete(id);      // only what is in the list can be acted on
+  updateSelection();
   const words = searchWords(query.text);             // the words of the request that is being shown, not of whatever has been typed since
   countBox.textContent = !notes.length ? '' : `${notes.length} note${notes.length === 1 ? '' : 's'}${filtering ? (notes.length === 1 ? ' matches' : ' match') : ''}`;
   updateHint();
@@ -82,16 +85,70 @@ async function loadList() {
 
 function listItem(summary, words = [], dateField = '') {
   const when = dateField ? dateLabel(summary, dateField) : '';
-  const open = h('button', { class: 'note-item' + (summary.id === note?.id ? ' on' : ''), type: 'button', onclick: () => openNote(summary.id) },
-    h('strong', {}, pinnedMark(summary.pinned), marked(summary.name, words)),
+  const content = [h('strong', {}, pinnedMark(summary.pinned), marked(summary.name, words)),
     summary.snippet ? h('span', { class: 'muted small note-snippet' }, marked(summary.snippet, words)) : null,
     summary.tags.length || summary.images
       ? h('span', { class: 'note-meta' }, itemTags(summary.tags, words),
         summary.images ? h('span', { class: 'muted small' }, `🖼 ${summary.images}`) : null)
       : null,
-    when ? h('span', { class: 'note-when' }, when) : null);
-  return open;
+    when ? h('span', { class: 'note-when' }, when) : null];
+  const classes = 'note-item' + (summary.id === note?.id ? ' on' : '');
+  if (!selecting) return h('button', { class: classes, type: 'button', onclick: () => openNote(summary.id) }, ...content);
+  const box = h('input', { type: 'checkbox', checked: picked.has(summary.id),
+    onchange: () => { if (box.checked) picked.add(summary.id); else picked.delete(summary.id); updateSelection(); } });
+  return h('label', { class: classes + ' picking' }, box, ...content);
 }
+
+// ---------- several at once ----------
+
+let selecting = false, listed = [];
+const picked = new Set();
+
+function updateSelection() {
+  const bar = document.getElementById('note-select-bar');
+  if (!bar) return;
+  bar.hidden = !selecting;
+  document.getElementById('note-select-text').textContent = `${picked.size} selected`;
+  document.getElementById('delete-notes').disabled = picked.size === 0;
+  const toggle = document.getElementById('select-notes');
+  toggle.classList.toggle('on', selecting);
+  toggle.setAttribute('aria-pressed', String(selecting));
+}
+
+function setSelecting(on) {
+  selecting = on;
+  picked.clear();
+  updateSelection();
+  loadList().catch(error => showError(error.message));
+}
+
+async function deletePicked() {
+  const chosen = listed.filter(n => picked.has(n.id));
+  if (!chosen.length) return;
+  await flush();                                                   // what is being typed is saved before anything goes
+  const button = document.getElementById('delete-notes');
+  button.disabled = true;
+  await deleteMany(chosen, {
+    noun: 'note',
+    remove: async n => { await api('/api/notes/delete', { id: n.id }); picked.delete(n.id); },
+    restore: n => api('/api/notes/restore', { id: n.id }),
+    refresh: async gone => {
+      if (gone.some(n => n.id === note?.id)) {                    // the open one went: the editor lets it go
+        clearTimeout(saveTimer);
+        note = null;
+        editorBox.replaceChildren();
+        await startNote();
+      }
+      await loadList();
+    },
+  });
+  updateSelection();
+}
+
+document.getElementById('select-notes')?.addEventListener('click', () => setSelecting(!selecting));
+document.getElementById('done-selecting')?.addEventListener('click', () => setSelecting(false));
+document.getElementById('select-all-notes')?.addEventListener('click', () => { listed.forEach(n => picked.add(n.id)); updateSelection(); loadList(); });
+document.getElementById('delete-notes')?.addEventListener('click', () => void deletePicked());
 
 sortBox.value = ['created', 'name'].includes(localStorage.getItem(PRODUCT.key('notesSort'))) ? localStorage.getItem(PRODUCT.key('notesSort')) : 'updated';      // remembered
 whenBox.addEventListener('change', loadList);

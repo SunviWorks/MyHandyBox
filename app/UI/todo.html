@@ -21,16 +21,24 @@
   </header>
 
   <main class="todo-page">
-    <div class="todo-head"><h1>To-Do</h1><button id="todo-calendar" class="btn small" type="button" title="A file of your coming reminders for the calendar on your phone or computer, which can then remind you by itself. A one-time copy.">📅 Calendar file</button></div>
+    <div class="todo-head"><h1>To-Do</h1><span class="spacer"></span><button id="todo-select" class="btn small" type="button" title="Tick several to-dos, to delete them together">Select</button><button id="todo-calendar" class="btn small" type="button" title="A file of your coming reminders for the calendar on your phone or computer, which can then remind you by itself. A one-time copy.">📅 Calendar file</button></div>
     <div class="card">
       <form id="todo-add">
         <div class="todo-add-line"><input id="todo-text" type="text" maxlength="500" autocomplete="off" placeholder="What do you need to do?" aria-label="What do you need to do?"></div>
         <div id="todo-when"></div>
+        <div id="todo-tag-input"></div>
         <div class="todo-add-foot"><button id="todo-submit" class="btn primary">Add</button><span id="todo-summary" class="muted small" aria-live="polite">No reminder</span></div>
         <div id="todo-error" class="error-text" role="alert"></div>
       </form>
     </div>
     <div id="todo-notify" class="card muted small" role="status" hidden></div>
+      <div id="todo-select-bar" class="select-bar" hidden>
+        <span id="todo-select-text" aria-live="polite"></span>
+        <button id="delete-todos" class="btn small danger-text" type="button" title="Delete the ticked to-dos. One Undo brings them all back.">🗑 Delete</button>
+        <button id="select-all-todos" class="btn small" type="button">Select all</button>
+        <button id="done-selecting-todos" class="btn small" type="button">Done</button>
+      </div>
+      <div id="todo-tags" class="chips"></div>
       <div id="todo-list" class="card"></div>
   </main>
 

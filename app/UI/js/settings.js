@@ -34,7 +34,32 @@
       h('label', { for: `set-${entry.key}` }, entry.label),
       h('span', { class: 'setting-where' }, WHERE[entry.where]),
       input,
-      notes.map(note => h('p', { class: 'muted small' }, note)));
+      notes.map(note => h('p', { class: 'muted small' }, note)),
+      entry.key === 'dataFolder' && !entry.readOnly ? h('p', { class: 'warn-text', id: 'folder-news', role: 'status', hidden: true }) : null);
+  }
+
+  // What is in a data folder that was typed, said before it is saved: a new one starts empty, and nothing is moved.
+  let lookedAt = null, lookTimer;
+  function lookAtFolder() {
+    const news = document.getElementById('folder-news');
+    if (!news) return;
+    const typed = control('dataFolder').value.trim();
+    if (typed === lookedAt) return;
+    lookedAt = typed;
+    clearTimeout(lookTimer);
+    news.hidden = true;
+    if (!typed || typed === shown(entries.find(e => e.key === 'dataFolder'))) return;
+    lookTimer = setTimeout(async () => {
+      try {
+        const result = await api(`/api/setup/folder?path=${encodeURIComponent(typed)}`);
+        if (typed !== lookedAt || result.current) return;                  // typed on, or the folder in use under another spelling
+        news.textContent = result.problem ?? folderNews(result, true);
+        news.hidden = false;
+      } catch (error) {
+        news.textContent = `The folder could not be checked: ${error.message}`;
+        news.hidden = false;
+      }
+    }, 300);
   }
 
   function draw() {
@@ -65,6 +90,7 @@
   // A part may switch a setting off while what it needs is not there (a setting that needs two or more of something).
   function update() {
     parts.forEach(part => part.update?.());
+    lookAtFolder();
     saveButton.disabled = !somethingChanged();
   }
 

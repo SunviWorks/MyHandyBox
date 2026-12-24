@@ -33,7 +33,13 @@ partial class WebServer
 
             case "POST /api/todo":
             {
-                var id = Services.Todo.Save(await ReadBodyAsync<TodoItem>(request));
+                var input = await ReadBodyAsync<TodoItem>(request);
+                if (input.Tags is { } typed)                              // the shared list: suggestions, and one spelling per tag
+                {
+                    tags.Ensure(typed.Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => t.Trim()));
+                    input.Tags = tags.Canonical(typed.Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => t.Trim()));
+                }
+                var id = Services.Todo.Save(input);
                 await SendJsonAsync(response, new { id });
                 break;
             }
@@ -43,6 +49,14 @@ partial class WebServer
                 var body = await ReadBodyAsync(request);
                 var next = Services.Todo.SetDone(body.Required("id").GetString() ?? "", body.Required("done").GetBoolean());
                 await SendJsonAsync(response, new { ok = true, next });
+                break;
+            }
+
+            case "POST /api/todo/pin":
+            {
+                var body = await ReadBodyAsync(request);
+                Services.Todo.SetPinned(body.Required("id").GetString() ?? "", body.Required("pinned").GetBoolean());
+                await SendJsonAsync(response, new { ok = true });
                 break;
             }
 

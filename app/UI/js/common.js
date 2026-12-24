@@ -259,6 +259,34 @@ function tagFilter(container, { onPick, shown = 8 }) {
   return { update(newCounts, newActive) { counts = newCounts; active = newActive; draw(); } };
 }
 
+// Deleting several things at once (the list pages): no question, one Undo for all that went, and one that cannot be deleted
+// does not stop the rest. remove / restore are called with one item each; refresh(gone) redraws the list.
+async function deleteMany(items, { noun, remove, restore, refresh }) {
+  const gone = [], failed = [];
+  for (const item of items) {
+    try { await remove(item); gone.push(item); }
+    catch (error) { failed.push(error.message); }
+  }
+  await Promise.resolve(refresh(gone)).catch(error => showError(error.message));
+  if (gone.length) showToast(`Deleted ${gone.length} ${noun}${gone.length === 1 ? '' : 's'}.`, {
+    actionLabel: 'Undo', ms: 10000,
+    onAction: async () => {
+      try { for (const item of gone) await restore(item); }
+      catch (error) { showError(error.message); }
+      await Promise.resolve(refresh([])).catch(error => showError(error.message));
+    },
+  });
+  if (failed.length) showError(`${failed.length} could not be deleted: ${failed[0]}`);
+}
+
+// What to say about a data folder that was typed (the answer of GET /api/setup/folder). moved: there is one in use now.
+function folderNews(result, moved) {
+  const stays = moved ? ' Nothing is moved: what you have now stays where it is.' : '';
+  if (result.contents === 'data' || result.foundExisting) return `Found existing ${PRODUCT.name} data here: what it holds is used.${stays}`;
+  if (result.contents === 'other') return `This folder has other files but no ${PRODUCT.name} data: you start with nothing, and ${PRODUCT.name} adds its files here.${stays}`;
+  return `This is a new, empty folder: you start with nothing in it.${stays}`;
+}
+
 // Scrolls a list that scrolls on its own, and nothing else (scrollIntoView would move the page too), until the item is in view.
 function scrollWithin(box, item) {
   if (!item) return;

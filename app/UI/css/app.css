@@ -326,6 +326,10 @@ dialog.bm-dialog form { display: flex; flex-direction: column; min-height: 0; ga
 #tag-chips input[type=search] { width: 100%; margin-bottom: 6px; }
 .chip.more { border-style: dashed; color: var(--blue); }
 .note-item { display: grid; gap: 2px; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-left: 5px solid light-dark(#9db4ee, #4a62a3); background: var(--card); border-radius: 8px; color: var(--text); }      /* the same shape as the other lists: a note has no read / change meaning, so its stripe is grey */
+.note-item.picking { grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; cursor: pointer; }      /* several at once: a box in front */
+.note-item.picking > * { grid-column: 2; }
+.note-item.picking > input { grid-column: 1; grid-row: 1 / span 4; align-self: start; width: auto; margin-top: 2px; }
+.notes-side .select-bar { flex-wrap: wrap; margin-bottom: 0; }
 .note-item:hover { background: light-dark(#f6f8fd, #19233b); }
 .note-item.on { border-left-color: var(--blue-solid); }      /* a chosen note is framed in one colour all round */
 .note-item strong { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -477,7 +481,9 @@ label.tb-title { cursor: pointer; }
 .bm-date { margin-top: 6px; }
 .note-when { display: block; font-size: 11px; color: var(--muted); margin-top: 3px; }
 .notes-controls { flex-wrap: wrap; }
-.notes-controls #when { order: 3; flex: 1 1 100%; }
+.notes-controls #when { order: 3; flex: 1 1 60%; }
+.notes-controls #select-notes { order: 4; }                                   /* beside the date: the sort box keeps its width */
+#select-notes.chip.on { flex: none; }
 
 
 .menu-label { display: block; padding: 7px 10px 2px; font-size: 11px; color: var(--muted); }
@@ -587,6 +593,8 @@ label.tb-title { cursor: pointer; }
 .todo-dialog { width: min(540px, 94vw); }
 .todo-dialog form { display: grid; gap: 12px; }
 .todo-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.todo-head .spacer { flex: 1; }
+#todo-select[aria-pressed='true'] { border-color: var(--blue-solid); color: var(--blue); }
 .repeat-line { display: flex; flex-direction: row; align-items: center; gap: 6px; }
 .repeat-line[hidden] { display: none; }
 .repeat-line select { width: auto; }

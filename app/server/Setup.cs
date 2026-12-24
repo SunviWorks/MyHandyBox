@@ -61,7 +61,16 @@ static class Setup
         if (Paths.IsInsideApp(full)) return new { fullPath = full, foundExisting = false, problem = $"That is inside {Product.Name}'s own folder. Choose a folder outside it." };
         var found = new Dictionary<string, object?> { ["fullPath"] = full, ["foundExisting"] = false, ["current"] = InUse(full) };
         foreach (var feature in Features.All) feature.ProbeFolder(full, found);
+        found["contents"] = Contents(full, found["foundExisting"] is true);
         return found;
+    }
+
+    // What the person will find there: their data, nothing at all, or other files with no data of ours among them.
+    static string Contents(string folder, bool foundByAFeature)
+    {
+        if (foundByAFeature || File.Exists(Path.Combine(folder, "metadata.json"))) return "data";      // every data folder has one
+        try { return !Directory.Exists(folder) || !Directory.EnumerateFileSystemEntries(folder).Any() ? "empty" : "other"; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return "other"; }      // silent-ok: not readable is not empty; saving says what is wrong
     }
 
     static bool InUse(string folder) => Paths.DataDirChosen && SettingsCatalog.SameFolder(folder, Paths.DataDir);
