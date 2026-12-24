@@ -39,6 +39,7 @@ class TodoItem : IAudited
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public TodoLink? Link { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Dismissed { get; set; }      // the due moment whose reminder was closed
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Windowed { get; set; }       // the due moment a window was opened for
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Announced { get; set; }      // the due moment the program's sound and notification were for
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public DateTime? DeletedAt { get; set; }    // only in the _deleted file
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? CreatedBy { get; set; }
@@ -175,12 +176,16 @@ class TodoStore
 
     public void Dismiss(string id) => Change(id, item => item.Dismissed = item.Due);
 
-    public void MarkWindowed(IReadOnlyCollection<string> ids)
+    public void MarkWindowed(IReadOnlyCollection<string> ids) => Mark(ids, item => item.Windowed = item.Due);
+
+    public void MarkAnnounced(IReadOnlyCollection<string> ids) => Mark(ids, item => item.Announced = item.Due);
+
+    void Mark(IReadOnlyCollection<string> ids, Action<TodoItem> mark)
     {
         lock (gate)
         {
             var all = Read(Paths.TodoFile);
-            foreach (var item in all.Where(i => ids.Contains(i.Id))) item.Windowed = item.Due;
+            foreach (var item in all.Where(i => ids.Contains(i.Id))) mark(item);
             Write(Paths.TodoFile, all);
         }
     }

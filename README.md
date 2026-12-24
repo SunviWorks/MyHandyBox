@@ -59,7 +59,13 @@ When a reminder is due:
 - **Browser notifications** are an extra pop-up while a MyHandyBox tab is open behind others. Your browser asks your permission; the Welcome page
   and the To-Do page have an **Allow** button.
 - **📅 Calendar file** saves your coming reminders for the calendar on your phone, which can then remind you while this computer is off. It is a one-time copy.
-- **Settings > To-Do** switches the window or the notifications off, or keeps your words out of the notifications.
+- **Sound:** MyHandyBox plays a short sound when a reminder comes due, with or without a page open, once for each one. Choose **Soft chime**,
+  **Bell**, **Two beeps** or **Off** in **Settings > To-Do**, and press **Play** to hear it. There is no sound while MyHandyBox is not running or
+  the computer sleeps. Do Not Disturb may not silence it. On Linux it needs `paplay` or `aplay`; without them it is silent.
+- **Mac notification** (on a Mac only): a notification from macOS when a reminder comes due, also with the browser closed. It appears under the name
+  **Script Editor**, and clicking it does not open the to-do. If none appears, allow notifications for Script Editor in **System Settings > Notifications**.
+- **Settings > To-Do** switches the window, the browser notifications, the sound and the Mac notification on or off, each by itself, so you may get
+  more than one notice if you leave several on. It can also keep your words out of the notifications.
 
 **Turning notifications on.** If your browser blocks them (Edge may say *Automatically blocked*), click the icon at the left of the address
 bar, switch **Notifications** on, and reload the page. More from the makers:

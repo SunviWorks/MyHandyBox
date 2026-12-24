@@ -60,6 +60,14 @@ partial class WebServer
                 break;
             }
 
+            case "POST /api/todo/sound":      // "Play" on the Settings page: the sound that is chosen there, saved or not
+            {
+                var name = ReminderAlerts.CleanSound((await ReadBodyAsync(request)).Required("value").GetString());
+                if (name != ReminderAlerts.Off) Services.Get<ReminderAlerts>().Play(name);
+                await SendJsonAsync(response, new { ok = true });
+                break;
+            }
+
             case "POST /api/todo/clear-done":
                 await SendJsonAsync(response, new { ids = Services.Todo.ClearDone() });
                 break;

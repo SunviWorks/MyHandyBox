@@ -38,6 +38,8 @@ static class AppSettings
     public static bool RemindInWindow { get; private set; } = true;
     public static bool ReminderShowText { get; private set; } = true;
     public static bool BrowserNotifications { get; private set; } = true;
+    public static string ReminderSound { get; private set; } = "chime";
+    public static bool MacNotification { get; private set; } = true;
     public static int NoteTimestampPauseMinutes { get; private set; } = DefaultPauseMinutes;
     public static int MaxRequestMegabytes { get; private set; } = DefaultRequestMegabytes;
     public static int VaultAutoLockMinutes { get; private set; } = DefaultAutoLockMinutes;
@@ -50,7 +52,8 @@ static class AppSettings
         KeepLogFile = false;
         NoteTimestamps = true;
         QuickStartSearch = false;
-        RemindInWindow = ReminderShowText = BrowserNotifications = true;
+        RemindInWindow = ReminderShowText = BrowserNotifications = MacNotification = true;
+        ReminderSound = "chime";
         NoteTimestampPauseMinutes = DefaultPauseMinutes;
         MaxRequestMegabytes = DefaultRequestMegabytes;
         VaultAutoLockMinutes = DefaultAutoLockMinutes;
@@ -73,6 +76,11 @@ static class AppSettings
                 ReminderShowText = shown.GetBoolean();
             if (doc.RootElement.TryGetProperty("browserNotifications", out var notices) && notices.ValueKind is JsonValueKind.True or JsonValueKind.False)
                 BrowserNotifications = notices.GetBoolean();
+            if (doc.RootElement.TryGetProperty("macNotification", out var mac) && mac.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                MacNotification = mac.GetBoolean();
+            if (doc.RootElement.TryGetProperty("reminderSound", out var sound) && sound.ValueKind == JsonValueKind.String
+                && ReminderAlerts.Sounds.Any(s => s.Value == sound.GetString()))
+                ReminderSound = sound.GetString()!;
             if (doc.RootElement.TryGetProperty("noteTimestampPauseMinutes", out var minutes) && minutes.ValueKind == JsonValueKind.Number
                 && minutes.TryGetInt32(out var n) && n >= 1 && n <= MaxPauseMinutes)
                 NoteTimestampPauseMinutes = n;
@@ -131,7 +139,7 @@ static class AppSettings
     // Every setting that has a default, as it is written into the file.
     static (string Key, JsonNode Value)[] Defaults() =>
     [
-        ("remindInWindow", true), ("reminderShowText", true), ("browserNotifications", true),
+        ("remindInWindow", true), ("reminderShowText", true), ("browserNotifications", true), ("reminderSound", "chime"), ("macNotification", true),
         ("noteTimestamps", true), ("quickStartSearch", false), ("noteTimestampPauseMinutes", DefaultPauseMinutes), ("maxRequestMegabytes", DefaultRequestMegabytes),
         ("vaultAutoLockMinutes", DefaultAutoLockMinutes), ("keepLogFile", false),
     ];

@@ -11,10 +11,15 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-enum SettingType { Text, Number, Switch, Folder }
+enum SettingType { Text, Number, Switch, Folder, List }
 
 sealed record SettingEntry(string Key, string Group, bool InData, SettingType Type, string Label, string Help,
-    int Min = 0, int Max = 0, bool Restart = false, Func<object?>? Read = null);
+    int Min = 0, int Max = 0, bool Restart = false, Func<object?>? Read = null)
+{
+    public IReadOnlyList<(string Value, string Label)> Options { get; init; } = [];      // of a List
+    public string? TryRoute { get; init; }      // where the page sends the chosen value to try it out (a button beside it)
+    public Func<bool>? Shown { get; init; }     // not offered where it cannot do anything
+}
 
 static class SettingsCatalog
 {
@@ -58,10 +63,10 @@ static class SettingsCatalog
     public static bool SameFolder(string a, string b) => string.Equals(Path.TrimEndingDirectorySeparator(a), Path.TrimEndingDirectorySeparator(b),
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
-    public static List<object> Describe() => [.. All.Select(e => (object)new
+    public static List<object> Describe() => [.. All.Where(e => e.Shown?.Invoke() != false).Select(e => (object)new
     {
         key = e.Key, group = e.Group, where = e.InData ? "data" : "computer", type = e.Type.ToString().ToLowerInvariant(),
-        label = e.Label, help = e.Help, min = e.Min, max = e.Max, restart = e.Restart, value = e.Read?.Invoke(),
+        label = e.Label, help = e.Help, min = e.Min, max = e.Max, options = e.Options.Select(o => new { value = o.Value, label = o.Label }), tryRoute = e.TryRoute, restart = e.Restart, value = e.Read?.Invoke(),
         readOnly = e.Key == "dataFolder" && Paths.DataDirFromEnvironment ? $"Set by the {Product.EnvPrefix}DATA environment variable." : null,
     })];
 
@@ -112,6 +117,11 @@ static class SettingsCatalog
                 if (entry.Key == "port" && number != runningPort && !PortIsFree(number))
                     throw new ArgumentException($"Port {number} is already in use on this computer. Choose another one.");
                 return JsonValue.Create(number);
+
+            case SettingType.List:
+                var chosen = value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+                if (!entry.Options.Any(o => o.Value == chosen)) throw new ArgumentException($"Choose “{entry.Label}” from the list.");
+                return JsonValue.Create(chosen)!;
 
             default:
                 if (value.ValueKind != JsonValueKind.String) throw new ArgumentException($"“{entry.Label}” must be text.");

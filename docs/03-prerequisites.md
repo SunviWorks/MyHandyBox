@@ -66,7 +66,7 @@ Windows limits a path to about 260 characters; a very long data folder path can 
 
 ## 5. Browsers
 
-Any current browser works for everything. For reminder pop-ups from an open tab, allow notifications for `127.0.0.1:8775`. On Windows the small reminder
+Any current browser works for everything. For reminder pop-ups from an open tab, allow notifications for `127.0.0.1:8775`. The reminder sound needs `paplay` or `aplay` on Linux; the Mac notification needs notifications allowed for Script Editor. On Windows the small reminder
 window has no address bar with Edge or Chrome; on macOS and Linux it is a browser tab. If you open several bookmarks at once, your browser may ask you to allow pop-ups for `127.0.0.1:8775`.
 
 ## 6. Networks

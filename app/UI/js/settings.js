@@ -28,14 +28,22 @@
     const attributes = { id: `set-${entry.key}`, disabled: Boolean(entry.readOnly) };
     const input = entry.type === 'switch' ? h('input', { ...attributes, type: 'checkbox' })
       : entry.type === 'number' ? h('input', { ...attributes, type: 'number', min: entry.min, max: entry.max, inputmode: 'numeric' })
+      : entry.type === 'list' ? h('select', attributes, entry.options.map(option => h('option', { value: option.value }, option.label)))
       : h('input', { ...attributes, type: 'text', autocomplete: 'off', spellcheck: 'false' });
     const notes = [entry.readOnly, entry.help, entry.restart ? 'Applies after a restart.' : null].filter(Boolean);
     return h('div', { class: `setting setting-${entry.type}`, id: `row-${entry.key}` },
       h('label', { for: `set-${entry.key}` }, entry.label),
       h('span', { class: 'setting-where' }, WHERE[entry.where]),
       input,
+      entry.tryRoute ? h('button', { type: 'button', class: 'btn small setting-try', id: `try-${entry.key}`, onclick: () => tryOut(entry) }, 'Play') : null,
       notes.map(note => h('p', { class: 'muted small' }, note)),
       entry.key === 'dataFolder' && !entry.readOnly ? h('p', { class: 'warn-text', id: 'folder-news', role: 'status', hidden: true }) : null);
+  }
+
+  // A choice that can be tried before it is saved (its value "off" has nothing to try).
+  async function tryOut(entry) {
+    try { await api(entry.tryRoute, { value: control(entry.key).value }); }
+    catch (error) { showToast(error.message); }
   }
 
   // What is in a data folder that was typed, said before it is saved: a new one starts empty, and nothing is moved.
@@ -91,6 +99,7 @@
   function update() {
     parts.forEach(part => part.update?.());
     lookAtFolder();
+    for (const entry of entries.filter(e => e.tryRoute)) document.getElementById(`try-${entry.key}`).disabled = control(entry.key).value === 'off';
     saveButton.disabled = !somethingChanged();
   }
 

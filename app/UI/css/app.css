@@ -526,7 +526,8 @@ label.tb-title { cursor: pointer; }
 .setting { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
 .setting label { font-size: 14px; color: var(--text); }
 .setting-where { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 20px; padding: 1px 8px; justify-self: end; }
-.setting input, .setting p { grid-column: 1 / -1; margin: 0; }
+.setting input, .setting select, .setting p { grid-column: 1 / -1; margin: 0; }
+.setting select { justify-self: start; min-width: 180px; }
 .setting input[type="number"] { max-width: 180px; }
 .setting input[type="checkbox"] { width: auto; justify-self: start; }
 .setting > .btn { grid-column: 1 / -1; justify-self: start; }

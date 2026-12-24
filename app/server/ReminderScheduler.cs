@@ -3,11 +3,12 @@
 //
 // Decides when the server itself has to get the person's attention: a reminder is ringing and nobody is looking at a page of
 // the program (a page in view asks every 15 seconds; a hidden one says so), so a window is opened, once per reminder.
+// Each reminder is also announced once when it starts to ring, whether or not a page is there (ReminderAlerts: sound, Mac).
 // It compares the clock with the stored moments at every tick, so sleep or a clock change cannot make it miss one.
 
 using System.ComponentModel;
 
-class ReminderScheduler(TodoStore store, Func<DateTime> clock, Action<string> openWindow)
+class ReminderScheduler(TodoStore store, Func<DateTime> clock, Action<string> openWindow, Action<IReadOnlyList<TodoItem>>? announce = null)
 {
     static readonly TimeSpan PageGone = TimeSpan.FromSeconds(35);
     DateTime lastAsked = clock().AddSeconds(55);         // at start-up the page that opens gets 90 seconds
@@ -33,6 +34,7 @@ class ReminderScheduler(TodoStore store, Func<DateTime> clock, Action<string> op
     public void Tick(string serverUrl)
     {
         var now = clock();
+        Announce(now);
         if (!AppSettings.RemindInWindow || now - lastAsked < PageGone) return;
         var waiting = store.Ringing(now).Where(i => i.Windowed != i.Due).Select(i => i.Id).ToList();
         if (waiting.Count == 0) return;
@@ -43,5 +45,19 @@ class ReminderScheduler(TodoStore store, Func<DateTime> clock, Action<string> op
         }
         store.MarkWindowed(waiting);                     // also after a failure: not again every few seconds
         lastAsked = now;
+    }
+
+    // Marked first, also when both are switched off: switching one on later does not replay old reminders, and a failure is
+    // not repeated every few seconds.
+    void Announce(DateTime now)
+    {
+        var fresh = store.Ringing(now).Where(i => i.Announced != i.Due).ToList();
+        if (announce == null || fresh.Count == 0) return;
+        store.MarkAnnounced(fresh.Select(i => i.Id).ToList());
+        try { announce(fresh); }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            Console.WriteLine($"  [warn] Could not announce the reminder: {ex.Message}");
+        }
     }
 }
