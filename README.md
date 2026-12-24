@@ -79,7 +79,7 @@ Then:
 
 1. Click **Download**.
 2. Open the downloaded file and click **Install**. Say **Yes** if your computer asks for permission.
-3. Go back to the MyHandyBox folder and double-click **`start-hidden.bat`** again (macOS and Linux: open a new terminal window and run **`./start-hidden.sh`** again).
+3. Go back to the MyHandyBox folder and double-click **`start-hidden.bat`** again (a Mac: double-click **`start-hidden.command`**; Linux: open a new terminal window and run **`./start-hidden.sh`** again).
 
 Or download it yourself:
 
@@ -96,8 +96,9 @@ MyHandyBox needs nothing else. Details: [docs/03-prerequisites.md](docs/03-prere
 ## Start it
 
 1. **Extract the zip** (Windows: right-click it, **Extract All**). Then move the folder somewhere you will keep it, not Downloads: your user folder is a good place, such as `C:\Users\<you>\MyHandyBox` (Windows), `/Users/<you>/MyHandyBox` (macOS) or `/home/<you>/MyHandyBox` (Linux).
-2. **Windows:** double-click **`start-hidden.bat`**. **macOS and Linux:** open a terminal in the folder and run **`./start-hidden.sh`**
-   (if it says "permission denied", run `chmod +x *.sh` once).
+2. **Windows:** double-click **`start-hidden.bat`**. **Mac:** double-click **`start-hidden.command`** (if the Mac
+   says it cannot check the file, choose **Open Anyway** in **System Settings > Privacy & Security**). **Linux:** open a terminal in the folder
+   and run **`./start-hidden.sh`** (if it says "permission denied", run `chmod +x *.sh *.command` once).
 3. Your browser opens MyHandyBox at **<http://127.0.0.1:8775>**. The first start takes a little longer, because the program is being prepared.
 
 **It starts fast after that.** The first time, MyHandyBox prepares a ready-to-run copy of itself on your computer, in the folder
@@ -165,12 +166,29 @@ and start it again. What it does is then written to `app/logs/myhandybox.log`. I
 
 Questions or problems: **myhandybox.support@gmail.com**
 
+## Updating to a new version
+
+Your things are in your data folder, which an update does not touch. What this computer remembers (your name, where the data folder is,
+the port) is in one file in the program folder, so keep that file:
+
+1. Choose **☰ > Quit**.
+2. Rename your MyHandyBox folder, for example to `MyHandyBox-old`.
+3. Unzip the new download **to the same place** and give the folder the **same name** as before. If the unzipped folder holds another folder
+   with the files in it, use that inner one.
+4. Copy `app/myhandybox.settings.json` from the old folder into the new folder's `app` folder.
+5. Start MyHandyBox as usual, and check the version in **☰ > About**. When all is well, delete the old folder.
+
+Because the folder has the same place and name, the desktop icon and *Start when I log in to this computer* keep working. Do not unzip the new
+version over the old folder: files that are no longer used would stay behind, and on a Mac replacing a folder removes what was in it.
+
+If you had switched fast start off, the download brings `fast-start.txt` back: delete it again.
+
 ## Good to know
 
 - MyHandyBox listens on your own computer only (`127.0.0.1`). Do not make that address reachable from a network.
 - It is made for one person on one computer. Anyone who can use your computer while you are logged in can open MyHandyBox.
 - It runs on Windows, macOS and Linux.
-- MyHandyBox does not update itself and does not check for new versions. New versions are on the official page:
+- MyHandyBox does not update itself and does not check for new versions. New versions are on the official page (how to move to one: [Updating to a new version](#updating-to-a-new-version)):
   <https://github.com/SunviWorks/MyHandyBox>
 
 ## Check it for yourself
