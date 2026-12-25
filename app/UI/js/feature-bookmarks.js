@@ -35,6 +35,6 @@ registerFeature({
       };
     },
   },
-  keys: { '/bookmarks.html': [...KEY_SEARCH, keyNew('bookmark')] },
+  keys: { '/bookmarks.html': [...KEY_SEARCH, keyNew('bookmark'), ['↑ ↓', 'Move through the bookmarks']] },
 });
 

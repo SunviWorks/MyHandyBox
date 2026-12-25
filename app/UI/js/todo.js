@@ -60,7 +60,7 @@ function row(item, group) {
     showToast('Deleted.', { actionLabel: 'Undo', onAction: () => changeTodo(() => api('/api/todo/restore', { id: item.id })) });
   });
   const pin = () => changeTodo(() => api('/api/todo/pin', { id: item.id, pinned: !item.pinned }));
-  const more = actionMenu('⋯', `Edit, pin, duplicate or delete: ${item.text}`, [{ text: 'Edit', onclick: () => todoDialog({ item }) }, { text: pinLabelParts(item.pinned), title: item.pinned ? 'Unpin' : 'Keep it at the top of the list', onclick: pin }, { text: 'Duplicate', onclick: () => todoDialog({ copyOf: item }) }, { text: 'Delete', onclick: remove, danger: true }]);
+  const more = actionMenu('⋯', `Edit, pin, duplicate or delete: ${item.text}`, [{ text: 'Edit', onclick: () => todoDialog({ item }) }, { text: pinLabelParts(item.pinned), title: item.pinned ? 'Unpin' : 'Keep it at the top of the list', onclick: pin }, { text: [drawnIcon('duplicate'), ' Duplicate'], title: 'Duplicate', onclick: () => todoDialog({ copyOf: item }) }, { text: 'Delete', onclick: remove, danger: true }]);
   const element = h('li', { class: `todo-row ${group}` }, tick,
     h('div', { class: 'todo-main' }, h('span', {}, pinnedMark(item.pinned), h('span', { class: 'todo-text' }, item.text)),
       h('span', { class: 'todo-meta' }, item.due && !item.done ? h('span', { class: 'todo-due small' }, `${group === 'overdue' ? '⚠' : '🔔'} ${whenText(item)}`) : null, item.repeat ? h('span', { class: 'todo-due small' }, `🔁 ${REPEAT_LABELS[item.repeat]}`) : null, linkView(item, targets), itemTags(item.tags ?? [], []))),
@@ -151,6 +151,8 @@ async function load() {
 
 const reload = () => load().catch(error => showError(`Could not load your to-dos: ${error.message}`));
 
+// the arrows go to a to-do's tick box (Space ticks it); Down from the box where a new one is typed goes into the list
+arrowList($('todo-text'), $('todo-list'), '.todo-row, summary:not(.menu-btn)', entry => (entry.tagName === 'SUMMARY' ? entry : entry.querySelector('input')));
 document.addEventListener('todo-changed', reload);
 document.addEventListener('keydown', event => {
   if (!event.altKey || event.ctrlKey || event.metaKey || event.code !== 'KeyN' || document.querySelector('dialog[open]')) return;

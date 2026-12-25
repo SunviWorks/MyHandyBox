@@ -78,8 +78,10 @@ async function loadList() {
   const words = searchWords(query.text);             // the words of the request that is being shown, not of whatever has been typed since
   countBox.textContent = !notes.length ? '' : `${notes.length} note${notes.length === 1 ? '' : 's'}${filtering ? (notes.length === 1 ? ' matches' : ' match') : ''}`;
   updateHint();
+  const focused = document.activeElement?.closest?.('#list .note-item')?.dataset.id;      // drawing the list again must not lose the keyboard
   listBox.replaceChildren(...(notes.length ? notes.map(n => listItem(n, words, when ? when.split(':')[0] : query.dates[0]?.field ?? (sortBox.value === 'name' ? '' : sortBox.value)))
     : [h('p', { class: 'muted small' }, filtering ? 'No note matches.' : 'No notes yet.')]));
+  if (focused) listBox.querySelector(`.note-item[data-id="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   if (revealOpenNote) { revealOpenNote = false; scrollWithin(listBox, listBox.querySelector('.note-item.on')); }
 }
 
@@ -93,7 +95,11 @@ function listItem(summary, words = [], dateField = '') {
       : null,
     when ? h('span', { class: 'note-when' }, when) : null];
   const classes = 'note-item' + (summary.id === note?.id ? ' on' : '');
-  if (!selecting) return h('button', { class: classes, type: 'button', onclick: () => openNote(summary.id) }, ...content);
+  if (!selecting) {
+    const button = h('button', { class: classes, type: 'button', onclick: () => { button.focus({ preventScroll: true }); return openNote(summary.id); } }, ...content);      // (a Mac does not focus a clicked button)
+    button.dataset.id = summary.id;
+    return button;
+  }
   const box = h('input', { type: 'checkbox', checked: picked.has(summary.id),
     onchange: () => { if (box.checked) picked.add(summary.id); else picked.delete(summary.id); updateSelection(); } });
   return h('label', { class: classes + ' picking' }, box, ...content);
@@ -226,9 +232,9 @@ function showEditor() {
     h('strong', {}, 'Your first note'),
     h('ul', {},
       h('li', {}, 'Just start typing. The note saves itself: there is no Save button.'),
-      h('li', {}, 'Paste a screenshot (Ctrl+V) or drop a picture anywhere on the page.'),
+      h('li', {}, keyName('Paste a screenshot (Ctrl+V) or drop a picture anywhere on the page.')),
       h('li', {}, 'Use the toolbar, or type Markdown: # Heading, - [ ] checklist, **bold**.'),
-      h('li', {}, 'Alt+N starts a new note, / jumps to search, ⛶ shows only the note.')));
+      h('li', {}, keyName('Alt+N starts a new note, / jumps to search, ⛶ shows only the note.'))));
   ui.write = h('button', { class: 'seg-btn', type: 'button', onclick: () => setMode('write') }, 'Write');
   ui.view = h('button', { class: 'seg-btn', type: 'button', onclick: () => setMode('preview') }, 'Preview');
 
@@ -240,7 +246,7 @@ function showEditor() {
         ui.tags.element),
       h('div', { class: 'note-bar' }, ui.toolbar, h('span', { class: 'spacer' }), ui.status, h('div', { class: 'seg' }, ui.write, ui.view),
         EMBED ? null : ui.full,
-        EMBED ? null : iconButton('🗑', 'Delete this note (you can undo)', deleteNote, 'danger'))),      // also here, so a long note need not be scrolled to its end
+        EMBED ? null : iconButton(drawnIcon('delete'), 'Delete this note (you can undo)', deleteNote, 'danger'))),      // also here, so a long note need not be scrolled to its end
     ui.hint,
     ui.duplicate,                                                                                          // outside the sticky header: a rare warning must not make it jump
     ui.text, ui.preview, ui.picker,
@@ -707,15 +713,13 @@ function toolbar() {
     element.setAttribute('aria-label', title);      // h() sets properties, which would not give the button its name
     return element;
   };
-  const mac = /Mac|iPhone|iPad/.test(navigator.platform);
-  const key = mac ? '⌘' : 'Ctrl+';
   return h('div', { class: 'note-tools' },
     button('H1', 'Heading 1', () => linePrefix('# ', HEADING)),
     button('H2', 'Heading 2', () => linePrefix('## ', HEADING)),
     button('H3', 'Heading 3', () => linePrefix('### ', HEADING)),
     h('span', { class: 'tb-sep' }),
-    button('B', `Bold (${key}B)`, () => wrap('**'), 'bold'),
-    button('I', `Italic (${key}I)`, () => wrap('*'), 'italic'),
+    button('B', keyName('Bold (Ctrl+B)'), () => wrap('**'), 'bold'),
+    button('I', keyName('Italic (Ctrl+I)'), () => wrap('*'), 'italic'),
     button('S', 'Strikethrough', () => wrap('~~'), 'strike'),
     button('▮', 'Highlight', () => wrap('==', '==', 'text'), 'mark-btn'),
     button('</>', 'Inline code', () => wrap('`', '`', 'code')),
@@ -724,7 +728,7 @@ function toolbar() {
     button(icon('bullets'), 'Bulleted list', () => linePrefix('- ', BULLET)),
     button(icon('numbers'), 'Numbered list', () => linePrefix('1. ', NUMBER)),
     button(icon('checklist'), 'Checklist', () => linePrefix('- [ ] ', TASK_OR_BULLET)),
-    button(icon('link'), `Link (${key}K)`, insertLink),
+    button(icon('link'), keyName('Link (Ctrl+K)'), insertLink),
     source.pictures === false ? null : [h('span', { class: 'tb-sep' }),
       button(icon('picture'), 'Add a picture (or just paste or drop one anywhere on this page)', () => ui.picker.click()),      // icon only: the toolbar fits on one row
       button(icon('clock'), 'Add a divider and the current date and time at the end of the note', addStamp)]);
@@ -758,25 +762,14 @@ document.getElementById('new-button').addEventListener('click', startNote);
 
 // Keyboard (common.js searchShortcuts): / = search, Alt+N = new note, Esc in the search box clears it. In the search box Down goes into the list;
 // in the list Up / Down move through it.
-if (!EMBED) searchShortcuts(searchBox, { onNew: () => { setFull(false); startNote(); }, beforeFocus: () => setFull(false) });      // the left pane is hidden in full screen: come back to the whole page
-// Focus a note in the list without scrolling the PAGE (focus() would), then scroll only the list itself so the note is in view.
-function focusItem(item) {
-  item.focus({ preventScroll: true });
-  scrollWithin(listBox, item);
-}
-const noteItems = () => [...listBox.querySelectorAll('.note-item')];
-searchBox.addEventListener('keydown', event => {
-  if (event.key === 'ArrowDown' && noteItems().length) { event.preventDefault(); focusItem(noteItems()[0]); }
-});
-listBox.addEventListener('keydown', event => {
-  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-  const items = noteItems(), at = items.indexOf(event.target.closest('.note-item'));
-  if (at < 0) return;
+// Ctrl+S (⌘S) saves from anywhere in the editor, not only from the text: elsewhere the browser would offer to save the web page.
+document.addEventListener('keydown', event => {
+  if (event.defaultPrevented || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 's') return;
   event.preventDefault();
-  if (event.key === 'ArrowDown') focusItem(items[Math.min(at + 1, items.length - 1)]);
-  else if (at === 0) searchBox.focus({ preventScroll: true });
-  else focusItem(items[at - 1]);
+  void save();
 });
+if (!EMBED) searchShortcuts(searchBox, { onNew: () => { setFull(false); startNote(); }, beforeFocus: () => setFull(false) });      // the left pane is hidden in full screen: come back to the whole page
+arrowList(searchBox, listBox, '.note-item');
 const fileAsBase64 = file => new Promise((resolve, reject) => {         // a picture added to a result: shown at once from its own bytes
   const reader = new FileReader();
   reader.onload = () => resolve(String(reader.result).split(',')[1]);

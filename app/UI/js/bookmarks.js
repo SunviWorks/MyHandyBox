@@ -16,9 +16,9 @@ let markWords = [];                                          // the words of the
 const selected = new Set();                                  // ids ticked, to open together or to export
 let kindFilter = 'all';                                      // the key of the chip chosen in KINDS
 
-const VIEWS = [['table', '☰ Table', 'Table: one compact row per bookmark'], ['cards', '▦ Cards', 'Cards: a card per bookmark'], ['grouped', '🏷 By tag', 'By tag: cards grouped under their tags']];
+const VIEWS = [['table', [drawnIcon('table'), ' Table'], 'Table: one compact row per bookmark'], ['cards', [drawnIcon('cards'), ' Cards'], 'Cards: a card per bookmark'], ['grouped', '# By tag', 'By tag: cards grouped under their tags']];
 const KINDS = [['all', 'All', 'Show all bookmarks'],
-  ['multi', '☷ Multi', 'Only bookmarks with several values']];
+  ['multi', '2+', 'Only bookmarks with several values']];
 // What a value says when it has no text: "no value", and where.
 let whereNote = () => '';
 const availableKinds = () => KINDS.filter(([key]) => key === 'all' || key === 'multi'
@@ -47,6 +47,9 @@ $('search').addEventListener('input', render);
 $('sort').addEventListener('change', () => { sort = $('sort').value; localStorage.setItem(SORT_KEY, sort); render(); });
 $('when').addEventListener('change', render);
 searchShortcuts($('search'), { onNew: () => $('new-button').click() });      // / search, Alt+N new, Esc clears (common.js)
+// the arrows go to a bookmark's first link or value, so Enter opens or copies it
+arrowList($('search'), $('list'), 'summary:not(.menu-btn), .bm, .bm-trow', entry => (entry.tagName === 'SUMMARY' ? entry
+  : entry.querySelector('.bm-link, .bm-text') ?? entry.querySelector('.bm-value button') ?? entry.querySelector('.bm-head button, button')));
 $('import-button').addEventListener('click', () => $('import-file').click());
 $('import-file').addEventListener('change', importBookmarks);
 $('select-all').addEventListener('change', selectAllShown);
@@ -189,10 +192,10 @@ const tagBadges = b => (b.tags.length ? h('div', { class: 'tags' }, itemTags(b.t
 // What you do all the time stays on the card (Edit); the rest sits in one ⋯ menu, which is also far fewer things to tab through.
 function actions(b) {
   return [
-    iconButton('✎', 'Edit this bookmark', () => edit(b)),
+    iconButton(drawnIcon('edit'), 'Edit this bookmark', () => edit(b)),
     actionMenu('⋯', 'More actions: copy for sharing, duplicate, delete', [
       { text: 'Copy for sharing', title: 'Copy for sharing: the name, description and values as plain text (to paste into a chat or an email)', onclick: () => copyAll(b) },
-      { text: 'Duplicate', title: 'Duplicate this bookmark', onclick: () => clone(b) },
+      { text: [drawnIcon('duplicate'), ' Duplicate'], title: 'Duplicate this bookmark', onclick: () => clone(b) },
       ...itemActions('bookmark', b.id, b.name, { values: b.values }),                        // what other features offer (features.js)
       { text: 'Delete', title: 'Delete this bookmark (you can undo)', onclick: () => remove(b), danger: true },
     ]),
@@ -213,7 +216,7 @@ function valueRow(v, b) {
   const content = link
     ? h('a', { class: 'bm-link', href: address, target: '_blank', rel: 'noopener noreferrer', title: `Open in a new tab: ${address}` }, marked(text, markWords))
     : h('button', { class: 'bm-text', type: 'button', title: `Click to copy: ${text}`, onclick: e => copy(text, e.currentTarget) }, marked(text, markWords));
-  const tools = [iconButton('⧉', 'Copy this value', e => copy(text, e.currentTarget))];
+  const tools = [iconButton(drawnIcon('copy'), 'Copy this value', e => copy(text, e.currentTarget))];
   if (link) {
     const open = h('a', { class: 'icon-btn', href: address, target: '_blank', rel: 'noopener noreferrer', title: 'Open in a new tab' }, '↗');
     open.setAttribute('aria-label', 'Open in a new tab');
@@ -250,7 +253,7 @@ function secretRow(v, b, masked, badgeEl, label) {
     } catch (error) { failed(error); }
   }, 'bm-reveal');
   content.dataset.secret = `${b.id} ${v.id}`;
-  const copyIt = iconButton('⧉', 'Copy this secret', async e => {
+  const copyIt = iconButton(drawnIcon('copy'), 'Copy this secret', async e => {
     const button = e.currentTarget;
     try { await copyText(await real(), button); showToast('Copied.', { ms: 2000 }); }
     catch (error) { failed(error); }

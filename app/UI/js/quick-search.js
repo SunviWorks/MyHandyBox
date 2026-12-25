@@ -33,8 +33,8 @@ async function openQuickSearch() {
   const shiftHint = h('span', { hidden: true }, ' ', h('kbd', {}, 'Shift+Enter'), ' show the item, not its link ');      // only when something found has a link of its own
   const dialog = h('dialog', { class: 'quick-search' }, input, kindRow, list, status,
     h('div', { class: 'qs-actions' }, openButton, clearButton, hideButton),
-    h('p', { class: 'muted small qs-help' }, h('kbd', {}, '↑↓'), ' choose ', h('kbd', {}, 'Enter'), ' open ', h('kbd', {}, 'Ctrl+Space'), ' tick ',
-      h('kbd', {}, 'Ctrl+Enter'), ' open all ticked ', shiftHint, h('kbd', {}, 'Esc'), ' close'));
+    h('p', { class: 'muted small qs-help' }, h('kbd', {}, '↑↓'), ' choose ', h('kbd', {}, 'Enter'), ' open ', h('kbd', {}, keyName('Ctrl+Space')), ' tick ',
+      h('kbd', {}, keyName('Ctrl+Enter')), ' open all ticked ', shiftHint, h('kbd', {}, 'Esc'), ' close'));
   dialog.dataset.noGuard = '1';
   aria(input, { label: 'Search everything', controls: 'qs-results' });
   input.setAttribute('role', 'combobox');

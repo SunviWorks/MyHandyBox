@@ -19,12 +19,14 @@ development tools. It is published under the SunviWorks brand.
   You can bring in the bookmarks of your browser, and share some with another person.
 - **Quick Notes.** Write a note and it saves itself. Paste a screenshot straight into it. Make lists with boxes to tick.
 - **To-Do.** Type what you need to do and press Enter. Add tags, pin what matters to the top, or **Select** several to delete together. Add a reminder if you want one, once or repeating: see [To-Do and reminders](#to-do-and-reminders).
+- **Keyboard:** press **?** (while not typing in a box) to see the shortcuts of the page you are on. **/** jumps to a page's search box, and **↓** from there goes into the list (**↑ ↓** move through it).
+- **Themes:** at the bottom of the **☰** menu choose Auto (follow the computer), Light, Dark, Purple, Orange or Midnight.
 - **Search.** One search box (press **Ctrl+K**, or **⌘+K** on a Mac) finds your bookmarks, notes and to-dos.
 
 ## Handy to know while working
 
 - **Notes:** one Enter is a new line in Preview. The title and toolbar stay at the top of a long note, **Pin** and **Copy** at the bottom.
-- **Bookmarks:** **Export** saves the ticked bookmarks, or all that are shown when none is ticked. **🗑 Delete** removes the ticked ones together, with one **Undo**; **Select** does the same for notes and to-dos.
+- **Bookmarks:** **Export** saves the ticked bookmarks, or all that are shown when none is ticked. **Delete** removes the ticked ones together, with one **Undo**; **Select** does the same for notes and to-dos.
 - **Data folder:** when you type another one, you are told whether it holds your data or is new and empty.
 - The browser tab shows how many reminders are due.
 - **☰ > About** shows which folder is running, in amber when it is under Downloads.
@@ -103,7 +105,7 @@ MyHandyBox needs nothing else. Details: [docs/03-prerequisites.md](docs/03-prere
 
 1. **Extract the zip** (Windows: right-click it, **Extract All**). Then move the folder somewhere you will keep it, not Downloads: your user folder is a good place, such as `C:\Users\<you>\MyHandyBox` (Windows), `/Users/<you>/MyHandyBox` (macOS) or `/home/<you>/MyHandyBox` (Linux).
 2. **Windows:** double-click **`start-hidden.bat`**. **Mac:** double-click **`start-hidden.command`** (if the Mac
-   says it cannot check the file, choose **Open Anyway** in **System Settings > Privacy & Security**). **Linux:** open a terminal in the folder
+   refuses, see **On a Mac, the first time** below). **Linux:** open a terminal in the folder
    and run **`./start-hidden.sh`** (if it says "permission denied", run `chmod +x *.sh *.command` once).
 3. Your browser opens MyHandyBox at **<http://127.0.0.1:8775>**. The first start takes a little longer, because the program is being prepared.
 
@@ -171,6 +173,23 @@ back.) If your computer does not allow the ready-to-run copy, MyHandyBox simply 
 and start it again. What it does is then written to `app/logs/myhandybox.log`. It does not record your master password or your locked secrets. It can contain names of your items and folders, so read it before you send it to anyone.
 
 Questions or problems: **myhandybox.support@gmail.com**
+
+**On a Mac, the first time.** A downloaded folder may not be allowed to run yet. If double-clicking `start-hidden.command` or
+`start.command` says you lack access privileges, open **Terminal**, type `cd ` (with the space), drag the MyHandyBox folder into the window,
+press **Enter**, then run:
+
+```bash
+chmod +x *.command *.sh
+```
+
+If the Mac says it cannot check the file, choose **Open Anyway** in **System Settings > Privacy & Security**. If it still refuses, this
+removes the "downloaded from the internet" mark from the folder (run it in the same window, and only on a copy of MyHandyBox you got from us):
+
+```bash
+xattr -dr com.apple.quarantine .
+```
+
+**Keys on a Mac.** Where this page says **Ctrl**, use **⌘** (Command); where it says **Alt**, use **Option** (⌥). The app itself shows the Mac keys.
 
 ## Updating to a new version
 

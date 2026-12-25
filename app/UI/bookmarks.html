@@ -32,8 +32,8 @@
           <p id="bm-intro" class="muted small"></p>
         </div>
         <div class="head-actions">
-          <button id="export-button" class="btn" title="Save bookmarks to a file: the ticked ones, or all that are shown">⬇ Export</button>
-          <button id="import-button" class="btn" title="Bring in bookmarks: the bookmarks.html file a browser exports (folders become tags), or a file made with Export here. What you already have is skipped.">⬆ Import</button>
+          <button id="export-button" class="btn" title="Save bookmarks to a file: the ticked ones, or all that are shown"><span data-icon="export"></span> Export</button>
+          <button id="import-button" class="btn" title="Bring in bookmarks: the bookmarks.html file a browser exports (folders become tags), or a file made with Export here. What you already have is skipped."><span data-icon="import"></span> Import</button>
           <button id="new-button" class="btn primary" title="Add a bookmark (Alt+N)">＋ New bookmark</button>
           <input id="import-file" type="file" accept=".html,.htm,.json,.sunviworks-bookmarks,text/html,application/json" hidden>
         </div>
@@ -51,7 +51,7 @@
         <div id="select-bar" class="select-bar" hidden>
           <span id="select-bar-text"></span>
           <button id="open-selected" class="btn primary small" title="Open every link of the ticked bookmarks, each in its own new tab. Text-only values are skipped.">↗ Open</button>
-          <button id="delete-selected" class="btn small danger-text" title="Delete the ticked bookmarks. One Undo brings them all back.">🗑 Delete</button>
+          <button id="delete-selected" class="btn small danger-text" title="Delete the ticked bookmarks. One Undo brings them all back."><span data-icon="delete"></span> Delete</button>
           <button id="clear-selected" class="btn small">Clear</button>
         </div>
         <div class="bm-tagrow">

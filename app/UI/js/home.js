@@ -52,7 +52,7 @@ const boxes = [{ box: pinnedBox, order: -1 }, ...featureParts('home', part => pa
 byId('new-row').replaceChildren(...homeParts.flatMap(part => part.actions ?? []).map(action => h('a', { class: 'btn', href: action.href }, action.label)));
 byId('home-lists').replaceChildren(...boxes.map(homeBox));
 const searchHint = `Find ${nounList(featureParts('search').map(part => part.noun))}…`;
-byId('home-search').replaceChildren('🔎 ', searchHint, ' ', h('kbd', {}, 'Ctrl K'));
+byId('home-search').replaceChildren('🔎 ', searchHint, ' ', h('kbd', {}, keyName('Ctrl K')));
 
 async function showHome() {
   const features = FEATURES.filter(feature => feature.home);

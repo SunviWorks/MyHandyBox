@@ -3,14 +3,15 @@
 // of the page you are on. The shortcuts of a feature's pages are the feature's to list (features.js: keys); a new one goes there.
 // Needs common.js and features.js.
 
-const KEYS_EVERYWHERE = [['Ctrl+K', 'Search everything (Cmd+K on a Mac)'], ['?', 'This help'], ['Esc', 'Close a dialog or a menu'], ['Tab / Shift+Tab', 'Move between controls']];
+const KEYS_EVERYWHERE = [['Ctrl+K', 'Search everything'], ['?', 'This help'], ['Esc', 'Close a dialog or a menu'], ['Tab / Shift+Tab', 'Move between controls']];
 
-// The shortcuts of every page of the features, by page address.
-const keysOfPage = path => FEATURES.map(feature => feature.keys?.[path]).find(Boolean) ?? [];
+// The shortcuts of the pages that belong to no feature, then those of the features' pages, by page address.
+const KEYS_OF_CORE = { '/settings.html': KEY_SEARCH };
+const keysOfPage = path => KEYS_OF_CORE[path] ?? FEATURES.map(feature => feature.keys?.[path]).find(Boolean) ?? [];
 
 function showKeysHelp() {
   if (document.querySelector('dialog[open]')) return;
-  const table = (title, keys) => keys.length ? h('section', {}, h('h4', {}, title), h('dl', {}, keys.flatMap(([key, does]) => [h('dt', {}, h('kbd', {}, key)), h('dd', {}, does)]))) : null;
+  const table = (title, keys) => keys.length ? h('section', {}, h('h4', {}, title), h('dl', {}, keys.flatMap(([key, does]) => [h('dt', {}, h('kbd', {}, keyName(key))), h('dd', {}, does)]))) : null;
   const dialog = h('dialog', { class: 'keys-help' }, h('form', { method: 'dialog' },
     h('h3', {}, 'Keyboard shortcuts'),
     table('On this page', keysOfPage(location.pathname)),
@@ -23,8 +24,7 @@ function showKeysHelp() {
 
 if (window.self === window.top)
   document.addEventListener('keydown', event => {
-    const typing = event.target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName);
-    if (event.defaultPrevented || typing || event.key !== '?' || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.defaultPrevented || isTyping(event.target) || event.key !== '?' || event.ctrlKey || event.metaKey || event.altKey) return;
     event.preventDefault();
     showKeysHelp();
   });

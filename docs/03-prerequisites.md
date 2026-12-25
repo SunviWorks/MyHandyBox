@@ -40,7 +40,7 @@ It should print `10.0.100` or higher. `app/global.json` asks for that, so the st
 | Start with no window | double-click `start-hidden.bat` | `./start-hidden.sh` |
 | Stop | **☰ > Quit** in the page, or `stop.bat` | **☰ > Quit** in the page, or `./stop.sh` |
 
-On a Mac you can double-click `start.command`, `start-hidden.command` and `stop.command` instead. If `./start.sh` says "permission denied", or the Mac says you lack access privileges, run `chmod +x *.sh *.command` once. Starting again while it runs opens the page of the running copy and stops nothing.
+On a Mac you can double-click `start.command`, `start-hidden.command` and `stop.command` instead. If `./start.sh` says "permission denied", or the Mac says you lack access privileges, run `chmod +x *.sh *.command` once (see also "On a Mac, the first time" in the README). Starting again while it runs opens the page of the running copy and stops nothing.
 While it runs, MyHandyBox keeps two small files in `app/` (`myhandybox.pid`, `myhandybox.run`). The stop scripts stop that process only if it really is this copy, so a number left over from a crash never ends another program.
 
 Environment variables you can set before starting (all optional): `MYHANDYBOX_DATA` (the data folder; then the Welcome page does not ask for it) and `MYHANDYBOX_NO_BROWSER=1` (do not open the browser).

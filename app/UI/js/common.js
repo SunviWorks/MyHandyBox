@@ -131,15 +131,41 @@ function openDialog(dialog) {
 // Copy text to the clipboard and flash "Copied" on the button that was clicked.
 async function copyText(text, button) {
   await navigator.clipboard.writeText(text);
-  const original = button.textContent;
+  const original = [...button.childNodes];       // kept as they are: a button may hold a drawn icon
   button.textContent = button.classList.contains('icon-btn') ? '✔' : 'Copied ✔';      // an icon button is too small for the word
-  setTimeout(() => { button.textContent = original; }, 1500);
+  setTimeout(() => { button.replaceChildren(...original); }, 1500);
 }
 
-// ☰ menu: light, dark, or what the computer uses (theme.js).
+// Our own icons, drawn here as lines (nothing is downloaded or licensed from anyone). Their colours are classes in app.css, so they follow
+// the theme. In a page write <span data-icon="export"></span>; in code call drawnIcon('copy').
+const DRAWN_ICONS = {
+  // export: an arrow leaving the page; import: an arrow going into it
+  export: [['M6.5 5.5V2.5a1 1 0 0 1 1-1h4l3 3v9a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1V12M11.5 1.5v3h3'], ['M10.5 8.5h-9M4 6 1.5 8.5 4 11', 'ico-blue']],
+  import: [['M6.5 5.5V2.5a1 1 0 0 1 1-1h4l3 3v9a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1V12M11.5 1.5v3h3'], ['M1.5 8.5h9M8 6l2.5 2.5L8 11', 'ico-green']],
+  copy: [['M3.5 11.5h-1v-10h7v1'], ['M5.5 4.5h5l3 3v7h-8zM10.5 4.5v3h3']],
+  duplicate: [['M3.5 11.5h-1v-10h7v1'], ['M5.5 4.5h5l3 3v7h-8zM10.5 4.5v3h3'], ['M9.5 8.5v4M7.5 10.5h4', 'ico-green']],
+  delete: [['M2 4h12M6 4V2.5h4V4'], ['M3.5 4l.8 10.5h7.4L12.5 4M6.5 6.5v5.500M9.5 6.5v5.500', 'ico-red']],
+  edit: [['M2.5 13.5 3.2 10.4 10.9 2.7a1.4 1.4 0 0 1 2 0l.4.4a1.4 1.4 0 0 1 0 2L5.6 12.8z'], ['M9.5 4.1l2.4 2.4', 'ico-blue']],
+  table: [['M1.5 3.5a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1V6h-13z', 'ico-fill-blue'], ['M1.5 3.5v9a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-9M1.5 9.8h13M6 6v7.5M10.5 6v7.5']],
+  cards: [['M2 2h5v5H2z', 'ico-fill-blue'], ['M9 2h5v5H9z', 'ico-fill-green'], ['M2 9h5v5H2z', 'ico-fill-amber'], ['M9 9h5v5H9z', 'ico-fill-violet']],
+};
+function drawnIcon(name) {
+  const draw = (tag, attributes) => {
+    const element = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+    return element;
+  };
+  const svg = draw('svg', { viewBox: '0 0 16 16', class: `ico ico-${name}`, 'aria-hidden': 'true', focusable: 'false' });
+  svg.append(...DRAWN_ICONS[name].map(([d, colour]) => draw('path', colour ? { d, class: colour } : { d })));
+  return svg;
+}
+for (const place of document.querySelectorAll('[data-icon]')) place.replaceWith(drawnIcon(place.dataset.icon));
+
+// ☰ menu: light, dark, another theme, or what the computer uses (theme.js).
 function themePicker() {
   const picker = h('div', { class: 'menu-theme' }, h('span', { class: 'muted small' }, 'Theme'));
-  const buttons = [['system', 'Auto', 'Follow the computer'], ['light', 'Light', 'Light theme'], ['dark', 'Dark', 'Dark theme']].map(([key, name, title]) => {
+  const buttons = [['system', 'Auto', 'Follow the computer'], ['light', 'Light', 'Light theme'], ['dark', 'Dark', 'Dark theme'], ['purple', 'Purple', 'Purple theme: light, with violet'],
+    ['orange', 'Orange', 'Orange theme: light, with bright orange'], ['midnight', 'Midnight', 'Midnight blue theme: deep blue, for the dark']].map(([key, name, title]) => {
     const button = h('button', { type: 'button', class: 'theme-btn', title, onclick: () => { applyTheme(key); mark(); } }, name);
     button.dataset.themeChoice = key;
     return button;
@@ -310,6 +336,10 @@ document.addEventListener('keydown', event => {
   if (event.key === 'Escape') for (const menu of document.querySelectorAll('details.menu[open]')) menu.open = false;
 });
 
+// Is the person typing there? Then "/" and "?" are just characters. A tick box or a button takes no text.
+const isTyping = target => target.isContentEditable || ['TEXTAREA', 'SELECT'].includes(target.tagName)
+  || target.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'color', 'file'].includes(target.type);
+
 // Keyboard for a page with a search box: / jumps to it (unless a text box has the focus, or a dialog is open: then it is just a
 // character), Alt+N calls onNew (Ctrl+N belongs to the browser: it opens a window and a page cannot change that), Esc in the box clears it.
 // Focusing never scrolls the page (a plain focus() scrolled a long note to another place). beforeFocus runs first (leave full screen).
@@ -318,9 +348,7 @@ function searchShortcuts(input, { onNew, beforeFocus } = {}) {
   document.addEventListener('keydown', event => {
     if (event.defaultPrevented) return;
     if (onNew && event.altKey && !event.ctrlKey && !event.metaKey && event.code === 'KeyN' && !anyDialog()) { event.preventDefault(); onNew(); return; }
-    const target = event.target;
-    const typing = target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
-    if (event.key === '/' && !typing && !event.ctrlKey && !event.metaKey && !event.altKey && !anyDialog()) {
+    if (event.key === '/' && !isTyping(event.target) && !event.ctrlKey && !event.metaKey && !event.altKey && !anyDialog()) {
       event.preventDefault();
       beforeFocus?.();
       input.focus({ preventScroll: true });
@@ -328,6 +356,34 @@ function searchShortcuts(input, { onNew, beforeFocus } = {}) {
   });
   input.addEventListener('keydown', event => {
     if (event.key === 'Escape' && input.value) { event.preventDefault(); input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })); }
+  });
+}
+
+// Up / Down move through a page's list. From the box above it Down goes in, and Up from the first entry goes back. `entries` picks the entries
+// inside `list`, in order; `focusOf` says which control of an entry takes the keyboard (Enter and Space then do what they always did there).
+function arrowList(box, list, entries, focusOf = entry => entry) {
+  // what is folded away under a closed section is skipped; the section's own heading stays
+  const shown = () => [...list.querySelectorAll(entries)].filter(entry => !entry.parentElement.closest('details:not([open]) > :not(summary)'));
+  function go(entry) {
+    const control = focusOf(entry);
+    control.focus({ preventScroll: true });
+    if (list.scrollHeight > list.clientHeight && getComputedStyle(list).overflowY === 'auto') scrollWithin(list, control);      // a list with its own scrollbar: the page stays put
+    else control.scrollIntoView?.({ block: 'nearest' });
+  }
+  const plain = event => ['ArrowDown', 'ArrowUp'].includes(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && !event.defaultPrevented;
+  box.addEventListener('keydown', event => {
+    if (!plain(event) || event.key !== 'ArrowDown' || !shown().length) return;
+    event.preventDefault();
+    go(shown()[0]);
+  });
+  list.addEventListener('keydown', event => {
+    if (!plain(event) || isTyping(event.target) || event.target.closest('.menu-items')) return;
+    const all = shown(), at = all.findIndex(entry => entry.contains(event.target));
+    if (at < 0) return;
+    event.preventDefault();
+    if (event.key === 'ArrowDown') go(all[Math.min(at + 1, all.length - 1)]);
+    else if (at === 0) box.focus({ preventScroll: true });
+    else go(all[at - 1]);
   });
 }
 
@@ -494,7 +550,7 @@ function fitPageLinks(bar, links, copies, pages) {
     dialog.showModal();
   };
   const items = settingUp ? [{ text: '⏻ Quit', onclick: quitApp, danger: true }] : [
-    { text: ['🔎 Search everything ', h('kbd', {}, 'Ctrl+K')], title: `Find ${nounList(featureParts('search').map(part => part.noun))}`, onclick: () => openQuickSearch() },
+    { text: ['🔎 Search everything ', h('kbd', {}, keyName('Ctrl+K'))], title: `Find ${nounList(featureParts('search').map(part => part.noun))}`, onclick: () => openQuickSearch() },
     { text: ['⌨ Keyboard shortcuts ', h('kbd', {}, '?')], title: 'What you can do from the keyboard', onclick: () => showKeysHelp() },
     { text: '⚙ Settings', onclick: () => location.assign('/settings.html') },
     { text: '📂 Open data folder', onclick: openDataFolder },
