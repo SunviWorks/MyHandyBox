@@ -44,12 +44,17 @@ window.addEventListener('unhandledrejection', event => reportProblem(`Unhandled:
 
 // Build a DOM element:  h('div', {class: 'x', onclick: fn}, 'text', childElement)
 // Text is always inserted as text (never as HTML), so output can't inject markup.
+// Written as attributes: their property has another name (htmlFor, maxLength, tabIndex) or does not exist (data-*, aria-*), and
+// setting element[name] for them does nothing at all.
+const ATTRIBUTE_ONLY = new Set(['for', 'maxlength', 'tabindex', 'role']);
+
 function h(tag, props = {}, ...children) {
   const element = document.createElement(tag);
   for (const [key, value] of Object.entries(props)) {
     if (value === false || value == null) continue;
     if (key.startsWith('on')) element.addEventListener(key.slice(2), value);
     else if (key === 'class') element.className = value;
+    else if (ATTRIBUTE_ONLY.has(key) || key.includes('-')) element.setAttribute(key, value);
     else element[key] = value;
   }
   for (const child of children.flat()) {
@@ -60,7 +65,7 @@ function h(tag, props = {}, ...children) {
 }
 
 // Sets aria-* attributes on an element and returns it: aria(button, { pressed: on, current: on || null }).
-// (h() sets properties, and most aria-* are not properties.) A null or undefined value removes the attribute; false is written as "false".
+// Unlike h(), it also takes a value away: null or undefined removes the attribute; false is written as "false".
 function aria(element, attributes) {
   for (const [name, value] of Object.entries(attributes))
     if (value == null) element.removeAttribute(`aria-${name}`);
