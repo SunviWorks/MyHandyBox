@@ -104,12 +104,12 @@
   }
 
   function filter() {
-    const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const words = searchWords(search.value);
     let any = false;
     for (const section of form.querySelectorAll('section')) {
       let inSection = false;
       for (const item of section.querySelectorAll('.setting')) {
-        item.hidden = Boolean(item.dataset.off) || !words.every(word => item.textContent.toLowerCase().includes(word));
+        item.hidden = Boolean(item.dataset.off) || !matchesSearch({ name: '', text: item.textContent }, words);      // as forgiving as the lists
         inSection ||= !item.hidden;
       }
       section.hidden = !inSection;

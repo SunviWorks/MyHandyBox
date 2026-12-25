@@ -9,7 +9,7 @@ registerFeature({
   search: {
     order: 4, label: 'Notes', noun: 'note', icon: '📝', kinds: ['Note'],
     load: async () => [],
-    query: async text => (await api(`/api/notes?q=${encodeURIComponent(text)}`).catch(() => [])).map(n => ({ kind: 'Note', name: n.name, url: `/notes.html?note=${n.id}` })),     // silent-ok: a search that fails finds nothing
+    query: async text => (await api(`/api/notes?q=${encodeURIComponent(text)}`)).map(n => ({ kind: 'Note', name: n.name, tags: n.tags, pinned: n.pinned, pin: pinned => api('/api/notes/pin', { id: n.id, pinned }), createdAt: n.createdAt, updatedAt: n.updatedAt, close: n.close, details: [['Text', n.snippet]], url: `/notes.html?note=${n.id}` })),
   },
   home: {
     actions: [{ label: '＋ New note', href: '/notes.html?new=1' }],
@@ -26,5 +26,5 @@ registerFeature({
       };
     },
   },
-  keys: { '/notes.html': [...KEY_SEARCH, keyNew('note'), ['↑ ↓', 'Move through the list of notes'], ['Ctrl+B', 'Bold'], ['Ctrl+I', 'Italic'], ['Ctrl+K', 'Link (while writing)'], ['Ctrl+S', 'Save now'], ['Esc', 'Leave full screen']] },
+  keys: { '/notes.html': [...KEY_SEARCH, keyNew('note'), ['↑ ↓', 'Move through the list of notes'], ['Ctrl+B', 'Bold'], ['Ctrl+I', 'Italic'], ['Ctrl+K', 'Link (while writing)'], ['Ctrl+S', 'Save now'], ['Ctrl+Shift+F', 'Find in this note'], ['Enter / Shift+Enter', 'Next / previous match, in the find box (Esc empties it)'], ['Esc', 'Leave full screen']] },
 });

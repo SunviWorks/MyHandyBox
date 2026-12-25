@@ -28,7 +28,7 @@ const ON_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 
 // Ticking in the search is Control+Space on a Mac too (Command+Space is Spotlight).
 function keyName(text) {
-  return ON_MAC ? text.replace(/Ctrl\+Space/g, '⌃Space').replace(/Ctrl ?\+ ?|Ctrl /g, '⌘').replace(/Alt ?\+ ?/g, '⌥') : text;
+  return ON_MAC ? text.replace(/Ctrl\+Space/g, '⌃Space').replace(/Ctrl ?\+ ?|Ctrl /g, '⌘').replace(/Alt ?\+ ?/g, '⌥').replace(/⌘Shift ?\+ ?/g, '⌘⇧') : text;
 }
 
 // The keys written into a page itself (button titles, the line beside Run).

@@ -8,7 +8,7 @@ registerFeature({
   search: {
     order: 4.5, label: 'To-Do', noun: 'to-do', icon: '✅', kinds: ['To-Do'],
     async load() {
-      return (await api('/api/todo')).filter(item => !item.done).map(item => ({ kind: 'To-Do', name: item.text, text: [item.text, ...(item.tags ?? [])].join(' ').toLowerCase(), url: `/todo.html?item=${item.id}` }));
+      return (await api('/api/todo')).filter(item => !item.done).map(item => ({ kind: 'To-Do', name: item.text, tags: item.tags, pinned: item.pinned, pin: pinned => api('/api/todo/pin', { id: item.id, pinned }), createdAt: item.createdAt, updatedAt: item.updatedAt, text: [item.text, ...(item.tags ?? [])].join(' ').toLowerCase(), url: `/todo.html?item=${item.id}` }));
     },
   },
   quitNote: { text: async () => quitText(await api('/api/todo'), new Date(), PRODUCT.name) },
@@ -31,5 +31,5 @@ registerFeature({
   },
   itemAction: { text: '⏰ Remind me', title: 'Add a to-do linked to this', run: ({ type, id, name }) => todoDialog({ text: name, link: { type, id } }), more: item => expiryAction(item) },
   itemPanel: { element: item => todoPanel(item) },
-  keys: { '/todo.html': [['Alt+N', 'New to-do'], ['Enter', 'Add it'], ['↑ ↓', 'Move through the to-dos (Space ticks one)']] },
+  keys: { '/todo.html': [...KEY_SEARCH, ['Alt+N', 'New to-do'], ['Enter', 'Add it'], ['↑ ↓', 'Move through the to-dos (Space ticks one)']] },
 });

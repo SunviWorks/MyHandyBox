@@ -1,5 +1,6 @@
 // MyHandyBox - developed by Aseem Sharma
 // List helpers shared by the lists of every feature that need no DOM (unit-tested in tests/unit-test.js): the order, the words of a search, and the parts of a text to mark.
+// What counts as found is search-core.js, loaded before this is used.
 
 // Pinned first (for the items that can be pinned), then by name ('name'), by the last change ('updated') or by creation ('added'),
 // newest first. Items without dates (made before dates were recorded) come last; equal dates fall back to the stored order, where
@@ -13,20 +14,20 @@ function sortItems(list, mode) {
   return ranked.map(entry => entry.item);
 }
 
-// "foo  bar" -> ['foo', 'bar'] (the server also needs every word to appear).
+// "foo  bar" -> ['foo', 'bar'], split at any white space (the server also needs every word to appear). Words in quotes stay
+// together as one phrase, '"foo bar"', also before the closing quote is typed.
 function searchWords(query) {
-  return (query ?? '').split(' ').map(word => word.trim()).filter(Boolean);
+  return ((query ?? '').match(/"[^"]*"?|[^\s"]+/g) ?? [])
+    .map(word => (word.startsWith('"') ? `"${word.replace(/"/g, '').trim()}"` : word))
+    .filter(word => word !== '""');
 }
 
-// Cuts `text` into pieces [{ text, hit }] where hit marks the parts that match one of `words` (ignoring case; the text keeps its own
-// letters). Plain string search, so characters like ( or . are never taken as a pattern. Overlapping matches become one piece.
-function highlightParts(text, words) {
+// Cuts `text` into pieces [{ text, hit }] where hit marks the parts that match one of `words` (found as the search finds them; the
+// text keeps its own letters). Plain string search, so characters like ( or . are never taken as a pattern. Overlapping matches
+// become one piece.
+function highlightParts(text, words, isTitle = false) {
   if (!text) return [];
-  const lower = text.toLowerCase();
-  const spans = [];
-  for (const word of words.map(w => w.toLowerCase()).filter(Boolean)) {
-    for (let at = lower.indexOf(word); at >= 0; at = lower.indexOf(word, at + 1)) spans.push([at, at + word.length]);
-  }
+  const spans = foundSpans(text, words, isTitle);
   spans.sort((a, b) => a[0] - b[0]);
   const merged = [];
   for (const span of spans) {
@@ -48,7 +49,7 @@ function highlightParts(text, words) {
 // together there ("Line 60") are found as that phrase, so the first mark is where the person meant, not the first "Line". When the
 // phrase is not in the note, each word is found on its own.
 function findTerms(text, words) {
-  if (words.length > 1 && (text ?? '').toLowerCase().includes(words.join(' ').toLowerCase())) return [words.join(' ')];
+  if (words.length > 1 && foldText(text).includes(foldText(words.join(' ')))) return [words.join(' ')];
   return words;
 }
 

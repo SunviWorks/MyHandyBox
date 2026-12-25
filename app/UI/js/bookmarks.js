@@ -5,6 +5,7 @@ const $ = id => document.getElementById(id);
 let bookmarks = [];
 let activeTag = null;
 let shown = [];                                              // the bookmarks the current filters let through
+let onlyOne = null;                                          // ?id=: the one item picked elsewhere (common.js)
 const VIEW_KEY = PRODUCT.key('bookmarks.view');
 let view = localStorage.getItem(VIEW_KEY) || 'table';       // table | cards | grouped
 const SORT_KEY = PRODUCT.key('bookmarks.sort');
@@ -36,6 +37,8 @@ const kindMatches = b => kindFilter === 'all'
     await load();
     const find = takeQuery('find');
     if (find) { $('search').value = find; render(); }
+    onlyOne = onlyOneView($('list'), () => render());
+    render();
     if (takeQuery('new')) $('new-button').click();
     if (takeQuery('import')) showImportHelp();
   } catch (error) {
@@ -43,9 +46,10 @@ const kindMatches = b => kindFilter === 'all'
   }
 })();
 
-$('search').addEventListener('input', render);
+$('search').addEventListener('input', () => render({ inSteps: true }));
 $('sort').addEventListener('change', () => { sort = $('sort').value; localStorage.setItem(SORT_KEY, sort); render(); });
 $('when').addEventListener('change', render);
+onPinned(() => load());
 searchShortcuts($('search'), { onNew: () => $('new-button').click() });      // / search, Alt+N new, Esc clears (common.js)
 // the arrows go to a bookmark's first link or value, so Enter opens or copies it
 arrowList($('search'), $('list'), 'summary:not(.menu-btn), .bm, .bm-trow', entry => (entry.tagName === 'SUMMARY' ? entry
@@ -93,20 +97,20 @@ const hasSecret = b => b.values.some(v => v.isSecret);
 // What may be searched, shared or opened: never anything of a secret field.
 const readable = value => (value.isSecret ? '' : effective(value).text);
 
-function render() {
+function render({ inSteps = false } = {}) {
+  stopDrawing($('list'));
   const query = splitSearch($('search').value), when = $('when').value, now = new Date();
   const words = searchWords(query.text);
   dateShown = when ? when.split(':')[0] : query.dates[0]?.field ?? { updated: 'updated', added: 'created' }[sort] ?? '';
   markWords = words;
-  const lower = words.map(w => w.toLowerCase());
-  const matches = sortItems(bookmarks.filter(b => {
+  const found = sortItems(bookmarks.filter(b => {
     if (activeTag && !b.tags.includes(activeTag)) return false;
     if (!kindMatches(b)) return false;
-    if (!dateMatches(b, query.dates, when, now)) return false;
-    const searchable = [b.name, b.description, ...b.tags, ...b.values.flatMap(v => [v.label, readable(v)])].join(' ').toLowerCase();
-    return lower.every(w => searchable.includes(w));
+    return dateMatches(b, query.dates, when, now);
   }), sort);
+  let matches = closeLast(found, words, b => ({ name: b.name, tags: b.tags, text: [b.description, ...b.values.flatMap(v => [v.label, readable(v)])].join(' ') }));
 
+  if (onlyOne) matches = onlyOne(matches, bookmarks, [$('search').value, $('when').value, activeTag, kindFilter]);
   shown = matches;
   for (const id of [...selected]) if (!matches.some(b => b.id === id)) selected.delete(id);   // what is ticked is what is shown
   updateSelectBar();
@@ -118,9 +122,8 @@ function render() {
   }
   $('list').className = view === 'table' ? 'bm-table' : view === 'grouped' ? 'bm-groups' : 'bm-grid';
   if (!matches.length) { $('list').replaceChildren(h('p', { class: 'muted' }, 'No bookmarks match.')); return; }
-  if (view === 'table') $('list').replaceChildren(...matches.map(tableRow));
-  else if (view === 'grouped') $('list').replaceChildren(...groupByTag(matches));
-  else $('list').replaceChildren(...matches.map(card));
+  if (view === 'grouped') $('list').replaceChildren(...groupByTag(matches));
+  else drawRows($('list'), $('list'), matches, view === 'table' ? tableRow : card, inSteps);
 }
 
 // One section per tag (a bookmark with several tags appears under each); untagged ones go last. The sections start folded and build their
@@ -133,7 +136,7 @@ function groupByTag(matches) {
     groups.get(tag).push(b);
   }
   const names = [...groups.keys()].sort((a, b) => (a === '(no tag)') - (b === '(no tag)') || a.localeCompare(b));
-  const forced = $('search').value.trim() !== '' || $('when').value !== '' || activeTag !== null;
+  const forced = matches.length === 1 || $('search').value.trim() !== '' || $('when').value !== '' || activeTag !== null;
   return names.map(tag => {
     const body = h('div', { class: 'bm-grid' });
     const fill = () => { if (!body.childElementCount) body.replaceChildren(...groups.get(tag).map(card)); };
@@ -158,7 +161,7 @@ function tableRow(b) {
     h('div', { class: 'bm-tname' },
       selectBox(b),
       pinButton(b),
-      h('div', {}, h('div', { class: 'bm-name' }, marked(b.name, markWords)),
+      h('div', {}, h('div', { class: 'bm-name' }, marked(b.name, markWords, true)),
         b.description ? h('div', { class: 'muted small bm-clip', title: b.description }, marked(b.description, markWords)) : null,
         dateLine(b), tagBadges(b))),
     h('div', { class: 'bm-values' }, b.values.map(v => valueRow(v, b)),
@@ -171,7 +174,7 @@ function card(b) {
     h('div', { class: 'bm-head' },
       selectBox(b),
       pinButton(b),
-      h('h3', { class: 'bm-name' }, marked(b.name, markWords)),
+      h('h3', { class: 'bm-name' }, marked(b.name, markWords, true)),
       h('span', { class: 'spacer' }),
       actions(b)),
     b.description ? h('p', { class: 'bm-desc muted' }, marked(b.description, markWords)) : null,

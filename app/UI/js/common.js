@@ -236,13 +236,13 @@ function tagInput(initial, knownTags) {
 // ---------- shared by the list pages (Quick Notes, Bookmarks) ----------
 
 // A text with the words of a search marked (<mark>): text nodes and elements, never HTML. Needs text-match.js on the page.
-const marked = (text, words) => highlightParts(text, words).map(part => part.hit ? h('mark', {}, part.text) : part.text);
+const marked = (text, words, isTitle = false) => highlightParts(text, words, isTitle).map(part => part.hit ? h('mark', {}, part.text) : part.text);
 
 // The tags of one item in a list: the first few as badges and "+N" for the rest (their names on hover), so an item with many tags
 // stays short. A tag that the search found comes first: it is the reason the item is shown. Returns the elements to put in a row.
 const TAGS_IN_ITEM = 3;
 function itemTags(tags, words) {
-  const found = tag => words.some(word => tag.toLowerCase().includes(word.toLowerCase()));
+  const found = tag => foundSpans(tag, words).length > 0;
   const ordered = [...tags.filter(found), ...tags.filter(tag => !found(tag))];
   const rest = ordered.slice(TAGS_IN_ITEM);
   return [...ordered.slice(0, TAGS_IN_ITEM).map(tag => h('span', { class: 'badge tag' }, marked(tag, words))),
@@ -277,7 +277,7 @@ function tagFilter(container, { onPick, shown = 8 }) {
     const filter = h('input', { type: 'search', placeholder: 'Filter tags…', value: filterText, autocomplete: 'off',
       oninput: () => { filterText = filter.value; draw(); filter.focus(); filter.setSelectionRange(filterText.length, filterText.length); } });
     filter.setAttribute('aria-label', 'Filter tags');
-    const matching = byUse.filter(t => t.toLowerCase().includes(filterText.trim().toLowerCase()));
+    const matching = byUse.filter(t => foldText(t).includes(foldText(filterText.trim())));
     container.replaceChildren(filter,
       h('div', { class: 'tag-scroll' }, matching.length ? matching.map(chip) : h('span', { class: 'muted small' }, 'No tag matches.')),
       toggle('Show fewer'));
@@ -397,7 +397,11 @@ function typeIcon(kind) {
 
 // Pinned is a gold star everywhere: before the name of a pinned item, and on the Pin / Unpin buttons.
 const pinStar = (pinned = true) => h('span', { class: 'pin-star', title: pinned ? 'Pinned' : null }, pinned ? '★' : '☆');
-const pinLabelParts = pinned => [pinStar(pinned), pinned ? ' Unpin' : ' Pin'];
+// !!: an item that was never pinned may come with no "pinned" at all, which must not draw the filled star
+const pinLabelParts = pinned => [pinStar(!!pinned), pinned ? ' Unpin' : ' Pin'];
+// Search everything can pin from any page: the page behind it shows it. `redraw` gets { url, pinned } of what was pinned.
+const onPinned = redraw => document.addEventListener('pinned-changed',
+  event => Promise.resolve(redraw(event.detail)).catch(error => showError(`Could not show the change: ${error.message}`)));
 const pinnedMark = pinned => (pinned ? [pinStar(), ' '] : []);
 
 // Opens each { url, name } in a tab of its own. Browsers usually let one click open only ONE new tab and block the rest as
@@ -684,4 +688,42 @@ function showToast(message, { actionLabel, onAction, ms = 8000 } = {}) {
   toast.setAttribute('role', 'status');
   document.body.append(toast);
   setTimeout(() => toast.remove(), ms);
+}
+
+// ---------- long lists ----------
+// Rows drawn a piece at a time, so typing in a search box stays quick. All of them reach the page: "select all", the arrows
+// and the browser's own find work as before. `box` is the list being drawn (a newer drawing of it stops the older one),
+// `into` where the rows go. Only a search asks for steps; any other redraw is whole, so the page does not jump.
+const FIRST_ROWS = 60, NEXT_ROWS = 200;
+const drawingRows = new WeakMap();
+const stopDrawing = box => clearTimeout(drawingRows.get(box));
+function drawRows(box, into, items, row, inSteps = false) {
+  stopDrawing(box);
+  let drawn = inSteps ? FIRST_ROWS : items.length;
+  into.replaceChildren(...items.slice(0, drawn).map(item => row(item)));
+  const next = () => {
+    into.append(...items.slice(drawn, drawn + NEXT_ROWS).map(item => row(item)));
+    drawn += NEXT_ROWS;
+    if (drawn < items.length) drawingRows.set(box, setTimeout(next));
+  };
+  if (drawn < items.length) drawingRows.set(box, setTimeout(next));
+}
+
+// ---------- one picked item ----------
+// A page opened for one item (?id=, from Search everything and Home) shows just that item, with the way back to all. It
+// lasts until the person searches or filters. `box` is the list (the note goes above it). Gives a function for each drawing:
+// (what would be shown, all items, the filters as they are) -> what to show.
+function onlyOneView(box, redraw) {
+  let id = takeQuery('id'), filtersThen = null;
+  const note = h('p', { class: 'muted small only-one', hidden: true }, 'Showing the item you picked. ',
+    h('button', { type: 'button', class: 'link', onclick: () => { id = null; redraw(); } }, 'Show all'));
+  box.before(note);
+  return (matches, items, filters) => {
+    const now = JSON.stringify(filters);
+    filtersThen ??= now;
+    const one = now === filtersThen ? items.filter(item => item.id === id) : [];
+    if (!one.length) id = null;
+    note.hidden = !one.length;
+    return one.length ? one : matches;
+  };
 }

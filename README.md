@@ -21,7 +21,26 @@ development tools. It is published under the SunviWorks brand.
 - **To-Do.** Type what you need to do and press Enter. Add tags, pin what matters to the top, or **Select** several to delete together. Add a reminder if you want one, once or repeating: see [To-Do and reminders](#to-do-and-reminders).
 - **Keyboard:** press **?** (while not typing in a box) to see the shortcuts of the page you are on. **/** jumps to a page's search box, and **↓** from there goes into the list (**↑ ↓** move through it).
 - **Themes:** at the bottom of the **☰** menu choose Auto (follow the computer), Light, Dark, Purple, Orange or Midnight.
-- **Search.** One search box (press **Ctrl+K**, or **⌘+K** on a Mac) finds your bookmarks, notes and to-dos.
+- **Search.** One search box (press **Ctrl+K**, or **⌘+K** on a Mac) finds your bookmarks, notes and to-dos, and forgives typing mistakes. See [Finding things](#finding-things).
+
+## Finding things
+
+**Ctrl+K** (**⌘+K** on a Mac) searches your bookmarks, notes and to-dos together. Each page also has its own search box at the top right.
+
+- **Type any words you remember**, in any order. Capitals and accents do not matter, and a plural finds the singular. A word of four letters or
+  more also finds a title or tag that writes it apart ("ordermove" finds "Order Move").
+- **A typing mistake is forgiven** ("insurance" also finds "insurence"), in words of five letters or more. Such near-misses come after the real matches.
+- **First letters** of a title's words find it too ("phc" for *Production Health Check*, three letters or more).
+- Put words in **"quotes"** to find them exactly. **created:** and **updated:** search by date, for example `updated:2026-12`.
+- **In Search everything** the best matches come first, then pinned items, then the most recently changed. **Show more** lists the rest, a line
+  under a result says why it is there, and the **✕** in the box clears it. While the box is empty it lists what you opened from it lately
+  (kept in your browser).
+- **Open a result your way:** right-click it or use its **⋯** to open it here or in a new tab, or to **☆ Pin** / **★ Unpin** it. What you have opened is
+  greyed; **Clear opened marks** undoes that.
+- **Find in a note:** the **Find in this note** box above the title (**Ctrl+Shift+F**, **⌘⇧F** on a Mac) marks every place; **Enter** and the
+  arrows move between them.
+
+On Home, **Pinned** is one list, the most recently changed first.
 
 ## Handy to know while working
 

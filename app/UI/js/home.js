@@ -66,8 +66,9 @@ async function showHome() {
   byId('home-lists').hidden = nothing;
   if (nothing) return;
 
-  const byPin = features.map((feature, i) => ({ order: feature.home.pinOrder ?? 1e6, result: loaded[i] })).sort((a, b) => a.order - b.order);
-  fill('home-pinned', byPin.flatMap(item => item.result.pinned ?? []).map(pinnedRow), pinnedBox.empty, limit);
+  // one list, the most recently changed first, whatever it is (ISO times sort as text)
+  const pinned = loaded.flatMap(result => result.pinned ?? []).sort((a, b) => (b.changed ?? '').localeCompare(a.changed ?? '') || a.name.localeCompare(b.name));
+  fill('home-pinned', pinned.map(pinnedRow), pinnedBox.empty, limit);
   features.forEach((feature, i) => { if (feature.home.box) fill(`home-${feature.home.box.id}`, (loaded[i].rows ?? []).map(boxRow), feature.home.box.empty, limit); });
 }
 
@@ -92,5 +93,6 @@ async function quickStart() {
   if (info.quickStartSearch) await openQuickSearch();
 }
 
+onPinned(showHome);
 showHome().catch(error => showError(`Could not load Home: ${error.message}`));
 quickStart().catch(error => showError(`Could not open the search: ${error.message}`));

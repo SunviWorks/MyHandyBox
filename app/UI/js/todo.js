@@ -47,7 +47,7 @@ $('todo-add').addEventListener('submit', async event => {
   } catch (error) { $('todo-error').textContent = error.message; }
 });
 
-function row(item, group) {
+function row(item, group, words = []) {
   const tick = h('input', { type: 'checkbox', checked: selecting ? picked.has(item.id) : item.done,
     onchange: () => {
       if (!selecting) return completeTodo(item, tick.checked);
@@ -62,8 +62,8 @@ function row(item, group) {
   const pin = () => changeTodo(() => api('/api/todo/pin', { id: item.id, pinned: !item.pinned }));
   const more = actionMenu('⋯', `Edit, pin, duplicate or delete: ${item.text}`, [{ text: 'Edit', onclick: () => todoDialog({ item }) }, { text: pinLabelParts(item.pinned), title: item.pinned ? 'Unpin' : 'Keep it at the top of the list', onclick: pin }, { text: [drawnIcon('duplicate'), ' Duplicate'], title: 'Duplicate', onclick: () => todoDialog({ copyOf: item }) }, { text: 'Delete', onclick: remove, danger: true }]);
   const element = h('li', { class: `todo-row ${group}` }, tick,
-    h('div', { class: 'todo-main' }, h('span', {}, pinnedMark(item.pinned), h('span', { class: 'todo-text' }, item.text)),
-      h('span', { class: 'todo-meta' }, item.due && !item.done ? h('span', { class: 'todo-due small' }, `${group === 'overdue' ? '⚠' : '🔔'} ${whenText(item)}`) : null, item.repeat ? h('span', { class: 'todo-due small' }, `🔁 ${REPEAT_LABELS[item.repeat]}`) : null, linkView(item, targets), itemTags(item.tags ?? [], []))),
+    h('div', { class: 'todo-main' }, h('span', {}, pinnedMark(item.pinned), h('span', { class: 'todo-text' }, marked(item.text, words, true))),
+      h('span', { class: 'todo-meta' }, item.due && !item.done ? h('span', { class: 'todo-due small' }, `${group === 'overdue' ? '⚠' : '🔔'} ${whenText(item)}`) : null, item.repeat ? h('span', { class: 'todo-due small' }, `🔁 ${REPEAT_LABELS[item.repeat]}`) : null, linkView(item, targets), itemTags(item.tags ?? [], words))),
     group === 'overdue' && !selecting ? snoozeMenu(due => changeTodo(() => api('/api/todo/snooze', { id: item.id, due }))) : null,
     selecting ? null : more);
   element.dataset.id = item.id;
@@ -82,27 +82,31 @@ $('todo-calendar').addEventListener('click', async () => {
 
 function render() {
   const list = $('todo-list');
-  for (const id of picked) if (!todos.some(item => item.id === id)) picked.delete(id);
-  updateSelection();
   const focused = list.contains(document.activeElement) ? document.activeElement.closest('.todo-row')?.dataset.id : null;
   const now = new Date();
   // the chips are the tags in use; the chosen one narrows the list
   if (activeTag && !todos.some(item => item.tags?.includes(activeTag))) activeTag = '';
   tagPicker.update(tagCounts(todos.map(item => ({ tags: item.tags ?? [] }))), activeTag);
-  const listed = activeTag ? todos.filter(item => item.tags?.includes(activeTag)) : todos;
+  const query = splitSearch($('todo-search').value), words = searchWords(query.text);
+  const searching = words.length > 0 || query.dates.length > 0;
+  const listed = todos.filter(item => (!activeTag || item.tags?.includes(activeTag))
+    && dateMatches(item, query.dates, '', now) && matchesSearch({ name: item.text, tags: item.tags }, words));
+  for (const id of picked) if (!listed.some(item => item.id === id)) picked.delete(id);      // what is ticked is what is shown
+  updateSelection();
+  $('todo-count').textContent = searching ? `${listed.length} of ${todos.length}` : '';
   // pinned ones are together at the top, whenever they are due; a done one is under Done
   const sectionOf = item => (item.pinned && !item.done ? 'pinned' : groupOf(item, now));
   const sections = GROUPS.map(([key, title]) => {
     const items = listed.filter(item => sectionOf(item) === key)
       .sort((a, b) => (key === 'done' ? (b.doneAt ?? '').localeCompare(a.doneAt ?? '') : (a.at ?? a.due ?? a.createdAt ?? '').localeCompare(b.at ?? b.due ?? b.createdAt ?? '')));
     if (!items.length) return null;
-    const rows = h('ul', {}, items.map(item => row(item, groupOf(item, now))));      // looks and snoozes by when it is due
+    const rows = h('ul', {}, items.map(item => row(item, groupOf(item, now), words)));      // looks and snoozes by when it is due
     if (key !== 'done') return h('section', { class: `todo-group ${key}` }, h('h2', {}, title), rows);
-    const done = h('details', { class: 'todo-group done', open: doneOpen || items.some(item => item.id === wanted) }, h('summary', {}, `${title} (${items.length})`), rows, selecting ? null : h('button', { type: 'button', class: 'btn small clear-done', onclick: clearDone }, 'Clear done'));
-    done.addEventListener('toggle', () => { doneOpen = done.open; });
+    const done = h('details', { class: 'todo-group done', open: doneOpen || searching || items.some(item => item.id === wanted) }, h('summary', {}, `${title} (${items.length})`), rows, selecting ? null : h('button', { type: 'button', class: 'btn small clear-done', onclick: clearDone }, 'Clear done'));
+    done.addEventListener('toggle', () => { if (!searching) doneOpen = done.open; });      // opened by a search is not the person's choice
     return done;
   }).filter(Boolean);
-  list.replaceChildren(...(sections.length ? sections : [h('p', { class: 'muted' }, 'Nothing to do yet. Type above and press Enter.')]));
+  list.replaceChildren(...(sections.length ? sections : [h('p', { class: 'muted' }, todos.length && (searching || activeTag) ? 'No to-do matches.' : 'Nothing to do yet. Type above and press Enter.')]));
   if (focused) list.querySelector(`.todo-row[data-id="${CSS.escape(focused)}"] input`)?.focus({ preventScroll: true });
 }
 
@@ -153,7 +157,10 @@ const reload = () => load().catch(error => showError(`Could not load your to-dos
 
 // the arrows go to a to-do's tick box (Space ticks it); Down from the box where a new one is typed goes into the list
 arrowList($('todo-text'), $('todo-list'), '.todo-row, summary:not(.menu-btn)', entry => (entry.tagName === 'SUMMARY' ? entry : entry.querySelector('input')));
+$('todo-search').addEventListener('input', render);
+searchShortcuts($('todo-search'));
 document.addEventListener('todo-changed', reload);
+onPinned(reload);
 document.addEventListener('keydown', event => {
   if (!event.altKey || event.ctrlKey || event.metaKey || event.code !== 'KeyN' || document.querySelector('dialog[open]')) return;
   event.preventDefault();

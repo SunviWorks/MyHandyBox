@@ -41,7 +41,7 @@ class NoteMeta : IAudited
 // What the page gets, with who made / last changed the note and when (see Audit). The editor also uses UpdatedAt of the
 // note it opens to tell whether the writer paused (for that, an old note without it gives its CreatedAt).
 record NoteSummary(string Id, string Name, List<string> Tags, string Snippet, int Images, bool Pinned,
-    string? CreatedBy, string? CreatedAt, string? UpdatedBy, string? UpdatedAt);
+    string? CreatedBy, string? CreatedAt, string? UpdatedBy, string? UpdatedAt, bool Close = false);   // Close: a search found it only nearly
 record NoteContent(string Id, string Name, List<string> Tags, string Text, bool Pinned,
     string? CreatedBy, string? CreatedAt, string? UpdatedBy, string? UpdatedAt);
 
@@ -68,6 +68,57 @@ class NoteStore
     string NotesDir => notesDir();
     string DeletedNotesDir => deletedNotesDir();
 
+    // ---- what was read of each note, kept until its files change (a search looks at every note: reading them again each time is what was slow)
+    readonly record struct FileStamp(long Written, long Length);
+    sealed record Known(FileStamp MetaFile, FileStamp TextFile, NoteMeta Meta, string Name, string Plain, SearchText.Prepared Words, int Pictures, bool HasPictures);
+    readonly Dictionary<string, Known> known = new();                   // folder path -> what was read there
+
+    public int NotesRead { get; private set; }                          // how often a note's files were read for the list (the tests look)
+
+    static FileStamp Stamp(string path)
+    {
+        var file = new FileInfo(path);
+        return file.Exists ? new FileStamp(file.LastWriteTimeUtc.Ticks, file.Length) : default;
+    }
+
+    // The note in this folder, from memory while neither file has changed (by time or size, so hand edits are seen).
+    Known Read(string folder)
+    {
+        FileStamp metaFile = Stamp(Path.Combine(folder, "note.json")), textFile = Stamp(Path.Combine(folder, "note.md"));
+        if (known.TryGetValue(folder, out var last) && last.MetaFile == metaFile && last.TextFile == textFile) return last;
+        var meta = ReadMeta(folder);
+        var text = ReadText(folder);
+        var name = NameOf(meta, text);
+        NotesRead++;
+        return known[folder] = new Known(metaFile, textFile, meta, name, PlainText(text), SearchText.Prepare(name, meta.Tags, Readable(text)), PictureFiles(text).Count, HasPictures(text));
+    }
+
+    // Every note by id. A damaged one is left out and said in the console: it must not hide the others.
+    Dictionary<string, Known> ReadAll()
+    {
+        var notes = new Dictionary<string, Known>();
+        var present = Directory.EnumerateDirectories(NotesDir).ToList();
+        folders.Clear();
+        foreach (var folder in present)
+        {
+            try
+            {
+                var note = Read(folder);
+                var id = string.IsNullOrEmpty(note.Meta.Id) ? Path.GetFileName(folder) : note.Meta.Id;
+                if (!IdPattern.IsMatch(id)) continue;
+                folders[id] = folder;
+                notes[id] = note;
+            }
+            catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException)
+            {
+                known.Remove(folder);
+                Console.WriteLine($"  [warn] Skipping note folder {folder}: {ex.Message}");
+            }
+        }
+        foreach (var gone in known.Keys.Except(present).ToList()) known.Remove(gone);
+        return notes;
+    }
+
     public NoteStore(Func<string>? notesDir = null, Func<string>? deletedNotesDir = null)
     {
         this.notesDir = notesDir ?? (() => Paths.NotesDir);
@@ -82,33 +133,23 @@ class NoteStore
     // A search matches the name, tags and text (every word must appear); withPictures keeps only notes that have pictures.
     public List<NoteSummary> List(string? search, string? sort = null, bool withPictures = false)
     {
-        var words = (search ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var words = SearchText.Words(search);
         var found = new List<(string Stamp, NoteSummary Note)>();
         var byCreated = sort == "created";
         lock (gate)
         {
             if (!Directory.Exists(NotesDir)) return new();
-            Rescan();
-            foreach (var (id, folder) in folders)
+            foreach (var (id, note) in ReadAll())
             {
-                try
-                {
-                    var meta = ReadMeta(folder);
-                    var text = ReadText(folder);
-                    var name = NameOf(meta, text);
-                    var haystack = $"{name}\n{string.Join(' ', meta.Tags)}\n{text}";
-                    if (!words.All(w => haystack.Contains(w, StringComparison.OrdinalIgnoreCase))) continue;
-                    if (withPictures && !HasPictures(text)) continue;
-                    var stamp = byCreated ? meta.CreatedAt : meta.UpdatedAt ?? meta.CreatedAt;
-                    found.Add((stamp ?? "", new NoteSummary(id, name, meta.Tags, Snippet(text, words), PictureFiles(text).Count, meta.Pinned, meta.CreatedBy, meta.CreatedAt, meta.UpdatedBy, meta.UpdatedAt)));
-                }
-                catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException)
-                {
-                    Console.WriteLine($"  [warn] Skipping note folder {folder}: {ex.Message}");      // one damaged note must not hide the others
-                }
+                var level = SearchText.Matches(words, note.Words, out var shown);
+                if (level == SearchText.Level.No) continue;
+                if (withPictures && !note.HasPictures) continue;
+                var meta = note.Meta;
+                var stamp = byCreated ? meta.CreatedAt : meta.UpdatedAt ?? meta.CreatedAt;
+                found.Add((stamp ?? "", new NoteSummary(id, note.Name, [.. meta.Tags], Snippet(note.Plain, shown), note.Pictures, meta.Pinned, meta.CreatedBy, meta.CreatedAt, meta.UpdatedBy, meta.UpdatedAt, level == SearchText.Level.Nearly)));
             }
         }
-        var pinnedFirst = found.OrderByDescending(f => f.Note.Pinned);
+        var pinnedFirst = found.OrderBy(f => f.Note.Close).ThenByDescending(f => f.Note.Pinned);      // near-misses after the real matches
         var ordered = sort == "name"
             ? pinnedFirst.ThenBy(f => f.Note.Name, StringComparer.OrdinalIgnoreCase)
             : pinnedFirst.ThenByDescending(f => f.Stamp, StringComparer.Ordinal);
@@ -174,6 +215,7 @@ class NoteStore
 
             WriteAtomic(Path.Combine(folder, "note.md"), text);
             WriteMeta(folder, meta);
+            known.Remove(folder);                                        // a coarse file clock could miss a change made at once
             Rename(id, folder, FreeFolderName(NameOf(meta, text), folder));
             return (id, name != "" && OtherNoteHasTitle(id, name));
         }
@@ -199,6 +241,7 @@ class NoteStore
             var meta = ReadMeta(noteFolder);
             meta.Images.Add(new NoteImage { File = file, Size = bytes.Length, AddedBy = AppSettings.UserName ?? "unknown", AddedAt = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss'Z'") });
             WriteMeta(noteFolder, meta);                                 // adding a picture is part of editing: not stamped separately
+            known.Remove(noteFolder);
             return file;
         }
     }
@@ -212,6 +255,7 @@ class NoteStore
             var meta = ReadMeta(folder);
             meta.Pinned = pinned;
             WriteMeta(folder, meta);
+            known.Remove(folder);
         }
     }
 
@@ -371,7 +415,7 @@ class NoteStore
         {
             try
             {
-                var meta = ReadMeta(folder);
+                var meta = Read(folder).Meta;
                 var otherId = string.IsNullOrEmpty(meta.Id) ? Path.GetFileName(folder) : meta.Id;
                 if (otherId != id && meta.Name.Equals(title, StringComparison.OrdinalIgnoreCase)) return true;
             }
@@ -420,12 +464,20 @@ class NoteStore
 
     // The start of the note, 140 characters. During a search, when the first typed word found in the text is NOT within that start, the snippet is
     // the stretch of text around the match instead (with … in front), so the person sees why the note was found.
-    static string Snippet(string text, string[]? words = null)
+    // The text a search looks in: a picture is its description, not the name of its file. A link keeps its address.
+    static string Readable(string text) => Regex.Replace(text, @"!\[([^\]]*)\]\([^)]*\)", " $1 ");
+
+    // The text without its Markdown marks, on one line: what a snippet is cut from.
+    static string PlainText(string text)
     {
         var plain = Regex.Replace(text, @"!\[[^\]]*\]\([^)]*\)|[#*_~`=>]|^\s*[-+]\s+(\[[ xX]\]\s+)?", " ", RegexOptions.Multiline);
-        plain = Regex.Replace(plain, @"\s+", " ").Trim();
+        return Regex.Replace(plain, @"\s+", " ").Trim();
+    }
+
+    static string Snippet(string plain, string[]? words = null)
+    {
         const int Length = 140, ContextBefore = 40, VisibleStart = 100;
-        var at = (words ?? []).Select(w => plain.IndexOf(w, StringComparison.OrdinalIgnoreCase)).FirstOrDefault(i => i >= 0, -1);   // the first typed word that is in the text
+        var at = words is { Length: > 0 } ? SearchText.FirstPlace(plain, words) : -1;   // the first typed word that is in the text
         if (at >= VisibleStart)
         {
             var start = Math.Max(0, at - ContextBefore);

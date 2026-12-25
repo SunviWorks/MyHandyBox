@@ -56,9 +56,23 @@ let programmatic = false;      // true while our own code edits the text (toolba
 let listRequest = 0;           // number of the newest list request: an older, slower answer must not replace a newer one
 let revealOpenNote = false;    // a note was just opened: the list, once drawn, brings it into view (never while the person is only searching)
 let noNotesAtAll = null;       // null until the list has been asked for; then true when there is not a single note (only judged when no search or filter is on)
-const tagPicker = tagFilter(tagChips, { onPick: tag => { activeTag = tag === activeTag ? '' : tag; loadList(); } });      // the tag area of the left pane (common.js)
+const tagPicker = tagFilter(tagChips, { onPick: tag => { activeTag = tag === activeTag ? '' : tag; refreshList(); } });      // the tag area of the left pane (common.js)
 
-async function loadList() {
+// The list again because what is asked of it changed. A failure is said in the list: rows of an earlier search would pass for its result.
+function refreshList(inSteps = false) {
+  const mine = listRequest + 1;
+  return loadList(inSteps).catch(error => {
+    if (mine !== listRequest) return;                  // a newer request is on its way
+    listed = [];
+    picked.clear();
+    updateSelection();
+    countBox.textContent = '';
+    stopDrawing(listBox);
+    listBox.replaceChildren(h('p', { class: 'muted small', role: 'alert' }, `Could not search your notes. ${error.message}`));
+  });
+}
+
+async function loadList(inSteps = false) {
   if (EMBED) return;
   const request = ++listRequest;
   const query = splitSearch(searchBox.value), when = whenBox.value;                // created: / updated: are matched here, the words by the server
@@ -79,15 +93,19 @@ async function loadList() {
   countBox.textContent = !notes.length ? '' : `${notes.length} note${notes.length === 1 ? '' : 's'}${filtering ? (notes.length === 1 ? ' matches' : ' match') : ''}`;
   updateHint();
   const focused = document.activeElement?.closest?.('#list .note-item')?.dataset.id;      // drawing the list again must not lose the keyboard
-  listBox.replaceChildren(...(notes.length ? notes.map(n => listItem(n, words, when ? when.split(':')[0] : query.dates[0]?.field ?? (sortBox.value === 'name' ? '' : sortBox.value)))
-    : [h('p', { class: 'muted small' }, filtering ? 'No note matches.' : 'No notes yet.')]));
+  const dateField = when ? when.split(':')[0] : query.dates[0]?.field ?? (sortBox.value === 'name' ? '' : sortBox.value);
+  if (notes.length) drawRows(listBox, listBox, notes, n => listItem(n, words, dateField), inSteps);
+  else {
+    stopDrawing(listBox);
+    listBox.replaceChildren(h('p', { class: 'muted small' }, filtering ? 'No note matches.' : 'No notes yet.'));
+  }
   if (focused) listBox.querySelector(`.note-item[data-id="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   if (revealOpenNote) { revealOpenNote = false; scrollWithin(listBox, listBox.querySelector('.note-item.on')); }
 }
 
 function listItem(summary, words = [], dateField = '') {
   const when = dateField ? dateLabel(summary, dateField) : '';
-  const content = [h('strong', {}, pinnedMark(summary.pinned), marked(summary.name, words)),
+  const content = [h('strong', {}, pinnedMark(summary.pinned), marked(summary.name, words, true)),
     summary.snippet ? h('span', { class: 'muted small note-snippet' }, marked(summary.snippet, words)) : null,
     summary.tags.length || summary.images
       ? h('span', { class: 'note-meta' }, itemTags(summary.tags, words),
@@ -157,12 +175,12 @@ document.getElementById('select-all-notes')?.addEventListener('click', () => { l
 document.getElementById('delete-notes')?.addEventListener('click', () => void deletePicked());
 
 sortBox.value = ['created', 'name'].includes(localStorage.getItem(PRODUCT.key('notesSort'))) ? localStorage.getItem(PRODUCT.key('notesSort')) : 'updated';      // remembered
-whenBox.addEventListener('change', loadList);
-sortBox.addEventListener('change', () => { localStorage.setItem(PRODUCT.key('notesSort'), sortBox.value); loadList(); });
-picturesChip.addEventListener('click', () => { picturesChip.classList.toggle('on'); loadList(); });
+whenBox.addEventListener('change', () => refreshList());
+sortBox.addEventListener('change', () => { localStorage.setItem(PRODUCT.key('notesSort'), sortBox.value); refreshList(); });
+picturesChip.addEventListener('click', () => { picturesChip.classList.toggle('on'); refreshList(); });
 
 let searchTimer = null;
-searchBox.addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { loadList(); refreshFound(); }, 250); });
+searchBox.addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { refreshList(true); refreshFound(); }, 250); });
 
 // ---------- opening, creating, deleting ----------
 
@@ -214,6 +232,9 @@ function showEditor() {
   ui.tags.element.addEventListener('keyup', changed);
 
   ui.text = h('textarea', { class: 'note-text', value: note.text, spellcheck: true, oninput: changed, onkeydown: textKeys, onpaste: pasted, onbeforeinput: beforeTextInput });
+  ui.text.addEventListener('input', () => paintFind());
+  ui.text.addEventListener('scroll', () => { const layer = editorBox.querySelector('.note-find-layer'); if (layer) layer.scrollTop = ui.text.scrollTop; });
+  ui.text.addEventListener('mouseup', () => paintFind());             // the box may have been made taller
   editorBox.ondragover = event => { if (event.dataTransfer.types.includes('Files')) event.preventDefault(); };
   editorBox.ondrop = dropped;
   ui.preview = h('div', { class: 'note-preview' });
@@ -241,6 +262,10 @@ function showEditor() {
   editorBox.replaceChildren(
     // One sticky header: Title, Tags and the toolbar stay in view while a long note scrolls.
     h('div', { class: 'note-head' },
+      // the line above the title: the find box (when asked for) on its left, what a note does not protect beside it
+      h('div', { class: 'note-line' }, findRow(),
+        h('span', { class: 'note-secrets', title: 'Notes and pictures are not stored encrypted.' + (secretPlaces().length ? ` Keep passwords and secrets in ${secretPlaces().join(' or ')}.` : '') },
+          source.footer ?? 'Not encrypted: keep secrets out of notes.')),
       h('div', { class: 'note-top' },
         h('div', { class: 'note-title' }, ui.name),
         ui.tags.element),
@@ -251,8 +276,6 @@ function showEditor() {
     ui.duplicate,                                                                                          // outside the sticky header: a rare warning must not make it jump
     ui.text, ui.preview, ui.picker,
     h('div', { class: 'note-foot' },
-      h('span', { class: 'muted small', title: 'Notes and pictures are not stored encrypted.' + (secretPlaces().length ? ` Keep passwords and secrets in ${secretPlaces().join(' or ')}.` : '') },
-        source.footer ?? 'Not encrypted: keep secrets out of notes.'),
       EMBED ? null : ui.pin, EMBED ? null : ui.actions, ui.copy, source.canClean === false ? null : ui.clean));
   setMode(mode);
   showPin();
@@ -296,7 +319,9 @@ function setMode(next) {
   ui.toolbar.hidden = mode !== 'write';
   ui.text.hidden = mode !== 'write';
   ui.preview.hidden = mode !== 'preview';
+  editorBox.querySelector('.note-find-layer')?.remove();
   if (mode === 'preview') renderPreview(true); else { ui.text.focus({ preventScroll: true }); selectFirstMatch(); }   // never let focusing scroll the page: it would push the top of the editor under the sticky header
+  if (findOpen()) { if (mode === 'write') paintFind(true); ui.findInput.focus(); }
 }
 
 function renderPreview(scrollToMatch = false) {
@@ -314,11 +339,135 @@ function renderPreview(scrollToMatch = false) {
   let hits = markFound(ui.preview, findTerms(text, words));
   if (!hits.length) hits = markFound(ui.preview, words);        // the phrase is in the Markdown but not in the shown text (for example Line **60**): try the words
   if (scrollToMatch && hits.length) hits[0].scrollIntoView({ block: 'center' });      // centred: the sticky header covers the top
+  if (findOpen()) paintFind();
 }
+
+// ---------- find inside the open note ----------
+// A box on the line above the title; Ctrl+Shift+F (⌘⇧F) goes to it, Ctrl+F stays the browser's. Exactly the typed text, ignoring case
+// and accents. A text box cannot mark words, so in Write a see-through copy of the text lies over it and carries the marks.
+let findAt = 0, findHits = [];
+const findOpen = () => !!ui?.findInput?.value;                        // something is being looked for
+
+function findRow() {
+  ui.findInput = h('input', { type: 'text', class: 'note-find-input', autocomplete: 'off', spellcheck: false, placeholder: 'Find in this note', oninput: () => { findAt = 0; findChanged(); }, onkeydown: findKeys });
+  ui.findInput.setAttribute('aria-label', 'Find in this note');
+  ui.findCount = h('span', { class: 'note-find-count', role: 'status' });
+  ui.findPrevious = iconButton('↑', 'Previous match (Shift+Enter)', () => stepFind(-1));
+  ui.findNext = iconButton('↓', 'Next match (Enter)', () => stepFind(1));
+  ui.findPrevious.disabled = ui.findNext.disabled = true;
+  ui.find = h('div', { class: 'note-find' }, ui.findInput, ui.findCount, ui.findPrevious, ui.findNext, iconButton('', 'Clear and go back to the text (Esc)', closeFind, 'clear-x'));
+  return ui.find;
+}
+
+function findKeys(event) {
+  if (event.key === 'Enter') stepFind(event.shiftKey ? -1 : 1);
+  else if (event.key === 'Escape') closeFind();
+  else return;
+  event.preventDefault();
+  event.stopPropagation();                                           // Esc here does not also leave full screen
+}
+
+// The box was typed in, filled or emptied.
+function findChanged(move = true) {
+  ui.find.classList.toggle('has-text', findOpen());
+  if (mode === 'preview') renderPreview();                           // drawn again: with these marks, or with the list search's
+  if (findOpen()) return paintFind(move);
+  clearFind();
+  ui.findCount.textContent = '';
+}
+
+function openFind() {
+  const chosen = mode === 'write' ? ui.text.value.slice(ui.text.selectionStart, ui.text.selectionEnd) : String(window.getSelection() ?? '');
+  if (chosen && chosen.length <= 100 && !chosen.includes('\n')) { ui.findInput.value = chosen; findAt = 0; }
+  findChanged();
+  ui.findInput.focus();
+  ui.findInput.select();
+}
+
+function clearFind() {
+  editorBox.querySelector('.note-find-layer')?.remove();
+  for (const mark of ui.preview.querySelectorAll('mark.find-hit')) { const parent = mark.parentNode; mark.replaceWith(mark.textContent); parent.normalize(); }
+  findHits = [];
+}
+
+// The copy that lies over the text box in Write: same font, padding and width, so each letter is where the box draws it.
+function findLayer(text, spans) {
+  const parts = [], marks = [];
+  let from = 0;
+  for (const [start, end] of spans) {
+    const mark = h('mark', {}, text.slice(start, end));
+    parts.push(text.slice(from, start), mark);
+    marks.push(mark);
+    from = end;
+  }
+  const layer = h('div', { class: 'note-find-layer' }, parts, text.slice(from) + '\n');
+  layer.setAttribute('aria-hidden', 'true');
+  ui.text.after(layer);
+  const style = getComputedStyle(ui.text);
+  for (const property of ['font', 'lineHeight', 'letterSpacing', 'padding', 'borderWidth', 'tabSize']) layer.style[property] = style[property];
+  const borders = (parseFloat(style.borderLeftWidth) || 0) + (parseFloat(style.borderRightWidth) || 0);
+  Object.assign(layer.style, { left: `${ui.text.offsetLeft}px`, top: `${ui.text.offsetTop}px`, width: `${ui.text.clientWidth + borders}px`, height: `${ui.text.offsetHeight}px` });
+  layer.scrollTop = ui.text.scrollTop;
+  return marks;
+}
+
+function paintFind(move = false) {
+  if (!findOpen()) return;
+  clearFind();
+  const sought = ui.findInput.value;
+  if (mode === 'write') findHits = findLayer(ui.text.value, findAll(ui.text.value, sought));
+  else {
+    const walker = document.createTreeWalker(ui.preview, NodeFilter.SHOW_TEXT, { acceptNode: node => node.parentElement.closest('button') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      const text = node.nodeValue, spans = findAll(text, sought), pieces = [];
+      if (!spans.length) continue;
+      let from = 0;
+      for (const [start, end] of spans) {
+        const mark = h('mark', { class: 'search-hit find-hit' }, text.slice(start, end));
+        pieces.push(text.slice(from, start), mark);
+        findHits.push(mark);
+        from = end;
+      }
+      node.replaceWith(...pieces, text.slice(from));
+    }
+  }
+  showFindAt(move);
+}
+
+function showFindAt(move) {
+  const total = findHits.length;
+  findAt = total ? (findAt + total) % total : 0;
+  findHits.forEach((mark, i) => mark.classList.toggle('current', i === findAt));
+  ui.findCount.textContent = total ? `${findAt + 1} of ${total}` : ui.findInput.value ? 'No matches' : '';
+  ui.findPrevious.disabled = ui.findNext.disabled = !total;
+  if (!move || !total) return;
+  findHits[findAt].scrollIntoView?.({ block: 'center' });
+  const layer = editorBox.querySelector('.note-find-layer');
+  if (layer) ui.text.scrollTop = layer.scrollTop;
+}
+const stepFind = by => { findAt += by; showFindAt(true); };
+
+// Emptying leaves the cursor on the match, selected, ready to be typed over or gone on from.
+function closeFind() {
+  const at = mode === 'write' ? findAll(ui.text.value, ui.findInput.value)[findAt] : null;
+  ui.findInput.value = '';
+  findChanged();
+  if (mode === 'preview') return;
+  ui.text.focus({ preventScroll: true });
+  if (at) ui.text.setSelectionRange(at[0], at[1]);
+}
+window.addEventListener('resize', () => paintFind());
+document.addEventListener('keydown', event => {
+  if (!(event.ctrlKey || event.metaKey) || !event.shiftKey || event.altKey || event.code !== 'KeyF' || !ui?.find || document.querySelector('dialog[open]')) return;
+  event.preventDefault();
+  openFind();
+});
 
 // ---------- finding the searched words inside the open note ----------
 // The words of the search box are marked in Preview (and the preview scrolls to the first); Write selects the first one.
-const findWords = () => (EMBED ? [] : searchWords(splitSearch(searchBox.value).text));
+const findWords = () => (EMBED || findOpen() ? [] : searchWords(splitSearch(searchBox.value).text));      // the find row has the marks while it is open
 
 // Wraps every match in a text node of `root` in <mark class="search-hit">. Buttons (a code block's Copy) are left alone. Returns the marks.
 function markFound(root, words) {
@@ -343,11 +492,10 @@ function refreshFound() {
 
 // Write mode: select the first match so it shows in the text box (a text box cannot mark words). The box is scrolled to it.
 function selectFirstMatch() {
-  const lower = ui.text.value.toLowerCase();
-  const found = findTerms(ui.text.value, findWords()).map(word => [lower.indexOf(word.toLowerCase()), word.length]).filter(([at]) => at >= 0).sort((a, b) => a[0] - b[0])[0];
+  const found = foundSpans(ui.text.value, findTerms(ui.text.value, findWords())).sort((a, b) => a[0] - b[0])[0];
   if (!found) return;
   ui.text.focus({ preventScroll: true });
-  ui.text.setSelectionRange(found[0], found[0] + found[1]);
+  ui.text.setSelectionRange(found[0], found[1]);
   const mirror = h('div', { class: 'note-mirror' });
   const style = getComputedStyle(ui.text);
   for (const property of ['font', 'lineHeight', 'letterSpacing', 'padding', 'border', 'boxSizing', 'whiteSpace', 'overflowWrap', 'width', 'tabSize']) mirror.style[property] = style[property];
@@ -361,11 +509,17 @@ function selectFirstMatch() {
 }
 
 function showPin() {
-  ui.pin.replaceChildren(...pinLabelParts(!!note.pinned));
+  ui.pin.replaceChildren(...pinLabelParts(note.pinned));
   ui.pin.classList.toggle('on', !!note.pinned);
   ui.actions?.forEach(button => { button.disabled = !note.id; });
   ui.pin.disabled = !note.id;                                  // a note that is not saved yet has nothing to pin
 }
+
+// pinned from Search everything: the list, and the open note's own button, say the same
+if (!EMBED) onPinned(({ url, pinned }) => {
+  if (note?.id && url === `/notes.html?note=${note.id}`) { note.pinned = pinned; showPin(); }
+  return loadList();
+});
 
 async function togglePin() {
   try {
