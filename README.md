@@ -35,6 +35,9 @@ development tools. It is published under the SunviWorks brand.
 - **In Search everything** the best matches come first, then pinned items, then the most recently changed. **Show more** lists the rest, a line
   under a result says why it is there, and the **✕** in the box clears it. While the box is empty it lists what you opened from it lately
   (kept in your browser).
+- **Carry on where you left off:** close the search and open it again on the same page, and your words and chosen kinds are still there,
+  selected so that typing replaces them; they are not saved. Coming back to the tab reads the lists again, so what you renamed or deleted
+  elsewhere shows as it is now.
 - **Open a result your way:** right-click it or use its **⋯** to open it here or in a new tab, or to **☆ Pin** / **★ Unpin** it. What you have opened is
   greyed; **Clear opened marks** undoes that.
 - **Find in a note:** the **Find in this note** box above the title (**Ctrl+Shift+F**, **⌘⇧F** on a Mac) marks every place; **Enter** and the

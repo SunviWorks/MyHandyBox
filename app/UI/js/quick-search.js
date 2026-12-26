@@ -4,7 +4,8 @@
 // Everything opens in a new tab: one item with a click or Enter, several by ticking them (ticks are kept while you search on).
 // A result's menu (right-click, its ⋯, Shift+F10) and the buttons under the list can also open one item in this tab.
 // The search stays open, so the person can come back and go on: what was opened is greyed, and can be hidden. That lasts until
-// the search is closed.
+// the search is closed. The words and the chosen kinds are kept while the page is, and are there when it is opened again.
+// Coming back to the window reads everything again: what was renamed or deleted in another tab is not offered as it was.
 // Order and matching: search-core.js. What the page holds is shown at once; what a server search adds joins when it arrives,
 // and rows never belong to other words than those in the box, so Enter cannot open something from an earlier search.
 // Needs common.js, features.js, text-match.js and search-core.js.
@@ -13,6 +14,8 @@ const QUICK_SEARCH_LIMIT = 12;                                  // shown at firs
 const QUICK_SEARCH_MORE = 50;                                   // and added by "Show more"
 const SERVER_SEARCH_PAUSE = 150;                                // ms a server search waits for the next letter
 const RECENT_KEPT = 8;                                          // opened from here, listed again while the box is empty
+
+let keptSearch = null;                                          // { text, kinds } of the search closed last; in memory only, never stored
 
 // What this browser opened from the search, the latest first: the addresses of the items only (no names are kept).
 function recentlyOpened() {
@@ -51,6 +54,10 @@ async function openQuickSearch() {
     button.setAttribute('aria-pressed', String(on));
     button.classList.toggle('on', on);
   });
+  if (keptSearch) {
+    input.value = keptSearch.text;
+    SEARCH_KINDS.filter(k => keptSearch.kinds.includes(k.label)).forEach(k => wanted.add(k));
+  }
   markKinds();
   const kindRow = h('div', { class: 'qs-types chips' }, allChip, kindChips);
   const resetButton = h('button', { type: 'button', class: 'btn small qs-reset', hidden: true, title: 'Show what you opened from this search as not opened again',
@@ -77,9 +84,13 @@ async function openQuickSearch() {
   let picked = null;                                               // url of the row the person moved to; null = the best one
   let loading = true;                                              // the lists of the page have not all arrived
   let waiting = [];                                                // names of the server searches still on their way
-  const unloaded = [];                                             // names of the lists that did not load
+  let unloaded = [];                                               // names of the lists that did not load
   let unanswered = [];                                             // names of the server searches that failed for these words
   let behindServer = null;                                         // what only a server lists (notes), asked when a recent one is needed
+  let found = [];                                                  // what the server searches answered for these words
+  let refreshes = 0;                                               // only the newest reading again counts
+  let drawn = '';                                                  // what the list was last drawn from, to tell whether it changed
+  const listsRead = new Map();                                     // kind -> its list, as last read
   const opened = new Set();                                        // url of the page of what was opened from this search
   const ticked = new Map();                                        // url of the page -> the thing
   // What a thing opens: its link (a bookmark's address), unless the person asked for the thing itself.
@@ -124,7 +135,9 @@ async function openQuickSearch() {
   // Pin or unpin from the menu; only what its feature can pin has `pin`. The order follows, and the row stays chosen.
   async function togglePinned(thing) {
     try { await thing.pin(!thing.pinned); } catch (error) { showError(error.message, 'Not saved'); return; }
-    thing.pinned = !thing.pinned;
+    const pinned = !thing.pinned;
+    // a row may hold the item as read before the lists were read again: every copy follows
+    for (const each of [thing, ...things, ...found, ...(behindServer ?? [])]) if (each.url === thing.url) each.pinned = pinned;
     search();
     picked = thing.url;
     render();
@@ -173,6 +186,26 @@ async function openQuickSearch() {
     markButtons();
   };
 
+  // What is being asked for: the words, the dates and the kinds in play.
+  function question() {
+    const { text, dates } = splitSearch(input.value);              // created: / updated: work here as on the list pages
+    const words = searchWords(text).map(word => word.toLowerCase());
+    const kinds = SEARCH_KINDS.filter(k => !wanted.size || wanted.has(k));
+    const asks = words.length > 0 || dates.length > 0 || wanted.size > 0;
+    const askServer = asks ? kinds.filter(k => k.query) : [];      // what a feature's server reads (the text of notes) is asked for every time
+    return { text, dates, words, kinds, asks, askServer };
+  }
+  const fromServer = answers => answers.flat().map(thing => ({ ...thing, inBody: true }));
+  function currentMatches() {
+    const { dates, words, kinds, asks } = question();
+    if (!asks) return recentThings();
+    const now = new Date();
+    const candidates = [...things.filter(t => kinds.some(k => k.kinds.includes(t.kind))), ...found];
+    return rankResults(candidates.filter(t => dateMatches(t, dates, '', now)), words);
+  }
+  const combine = () => { matches = currentMatches(); render(); };
+  const drawnFrom = () => JSON.stringify([matches, unloaded, unanswered]);
+
   // Called when the words or the chosen kinds change: what the page holds at once, then what the servers add.
   async function search() {
     closeMenu();
@@ -180,18 +213,8 @@ async function openQuickSearch() {
     picked = null;
     chosen = 0;
     const mine = ++asked;
-    const { text, dates } = splitSearch(input.value);              // created: / updated: work here as on the list pages
-    const words = searchWords(text).map(word => word.toLowerCase());
-    const kinds = SEARCH_KINDS.filter(k => !wanted.size || wanted.has(k));
-    const asks = words.length > 0 || dates.length > 0 || wanted.size > 0;
-    const askServer = asks ? kinds.filter(k => k.query) : [];      // what a feature's server reads (the text of notes) is asked for every time
-    let found = [];
-    const combine = () => {
-      const now = new Date();
-      const candidates = [...things.filter(t => kinds.some(k => k.kinds.includes(t.kind))), ...found];
-      matches = asks ? rankResults(candidates.filter(t => dateMatches(t, dates, '', now)), words) : recentThings();
-      render();
-    };
+    const { text, asks, askServer } = question();
+    found = [];
     waiting = askServer.map(k => k.label);
     unanswered = [];
     combine();
@@ -200,10 +223,57 @@ async function openQuickSearch() {
     const failed = [];
     const answers = await Promise.all(askServer.map(k => askOf.get(k)(text).catch(() => { failed.push(k.label); return []; })));     // silent-ok: said below the list
     if (mine !== asked) return;                                     // more was typed meanwhile
-    found = answers.flat().map(thing => ({ ...thing, inBody: true }));
+    found = fromServer(answers);
     waiting = [];
     unanswered = failed;
     combine();
+  }
+
+  // Every list of the page. One that cannot be read must not stop the others: it is named below the results, and what was
+  // read of it before is kept.
+  async function readLists() {
+    const failed = [];
+    const lists = await Promise.all(SEARCH_KINDS.map(k => k.load().catch(() => { failed.push(k.label); return listsRead.get(k) ?? []; })));     // silent-ok: said below the list
+    return { lists, failed };
+  }
+  function takeLists({ lists, failed }) {
+    SEARCH_KINDS.forEach((k, i) => listsRead.set(k, lists[i]));
+    things = lists.flat();
+    unloaded = failed;
+    shiftHint.hidden = !things.some(thing => thing.link);
+  }
+
+  // Coming back to the window (what was opened is in other tabs): read everything again. The list is drawn again only if
+  // that changed something, so a click which brought the window back still lands on the row it was aimed at.
+  async function refresh() {
+    if (loading) return;
+    const mine = ++refreshes, words = asked;
+    const { text, askServer } = question();
+    const lists = await readLists();
+    const failed = [];
+    const answers = waiting.length ? null : await Promise.all(askServer.map(k => k.query(text).catch(() => { failed.push(k.label); return []; })));     // silent-ok: said below the list
+    // a ticked or recently opened one that no list holds may be one only a server lists (a note)
+    const listed = new Set(lists.lists.flat().map(thing => thing.url));
+    const needsAll = [...ticked.keys(), ...(question().asks ? [] : recentlyOpened())].some(url => !listed.has(url));
+    let everything = null;                                          // stays null when it cannot be told what still exists
+    if (needsAll) everything = await Promise.all(SEARCH_KINDS.filter(k => k.query).map(k => k.query(''))).then(all => all.flat(), () => null);     // silent-ok: a failing search is named by the next one typed
+    if (mine !== refreshes) return;
+    takeLists(lists);
+    behindServer = everything;
+    if (answers && words === asked) {                               // not overtaken by new words
+      if (!failed.length) found = fromServer(answers);
+      unanswered = failed;
+    }
+    const now = new Map([...things, ...(everything ?? [])].map(thing => [thing.url, thing]));
+    for (const url of [...ticked.keys()]) {
+      if (now.has(url)) ticked.set(url, now.get(url));
+      else if (!needsAll || everything) ticked.delete(url);
+    }
+    matches = currentMatches();
+    markTicks();                                                    // a dropped tick shows without drawing the rows again
+    if (drawnFrom() === drawn) return;
+    closeMenu();                                                    // it may be the menu of what is gone
+    render();
   }
 
   // The recently opened that still exist, under the name they have now.
@@ -260,6 +330,7 @@ async function openQuickSearch() {
     const missing = [...unloaded, ...unanswered];
     problem.textContent = missing.length ? `Could not search: ${missing.join(', ')}. Type again, or reopen the search, to retry.` : '';
     markTicks();
+    drawn = drawnFrom();
     const kept = shown.findIndex(t => t.url === picked);           // a row the person chose stays chosen when more arrives
     choose(kept >= 0 ? kept : Math.min(chosen, Math.max(shown.length - 1, 0)));
   }
@@ -279,13 +350,18 @@ async function openQuickSearch() {
   });
 
   document.body.append(dialog);
-  openDialog(dialog).then(() => dialog.remove());
+  window.addEventListener('focus', refresh);
+  openDialog(dialog).then(() => {
+    keptSearch = input.value.trim() ? { text: input.value, kinds: [...wanted].map(k => k.label) } : null;
+    window.removeEventListener('focus', refresh);
+    dialog.remove();
+  });
   input.focus();
+  input.select();                                                   // kept words are replaced by what is typed next
+  if (input.value) render();                                        // "Loading…" for them, not "Type to search"
 
-  // one list that cannot be read must not stop the others: it is named below the results
-  things = (await Promise.all(SEARCH_KINDS.map(k => k.load().catch(() => { unloaded.push(k.label); return []; })))).flat();     // silent-ok: said below the list
+  takeLists(await readLists());
   loading = false;
-  shiftHint.hidden = !things.some(thing => thing.link);
   await search();                                                   // for what was typed before the lists arrived, or the recently opened
 }
 
