@@ -87,6 +87,9 @@ function addCloseControls(dialog) {
   dialog.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;
     event.preventDefault();
+    // in a filled search box Esc empties the box, as on a page (searchShortcuts); the next Esc closes
+    const box = event.target;
+    if (box.type === 'search' && box.value) { box.value = ''; box.dispatchEvent(new Event('input', { bubbles: true })); return; }
     cancel();
   });
   dialog.addEventListener('click', event => {
