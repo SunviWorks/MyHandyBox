@@ -25,13 +25,18 @@
   <main class="wide-page notes-page">
     <aside class="notes-side">
       <button id="new-button" class="btn primary" title="Start a new note (Alt+N)">＋ New note</button>
-      <details class="menu import-menu">
-        <summary class="btn small" title="Bring in existing Markdown notes"><span data-icon="import"></span> Import ▾</summary>
-        <div class="menu-items import-items">
-          <button id="import-files" class="btn small" title="Add existing .md files as notes. Each gets a title from its heading (or its file name)."><span data-icon="import"></span> Import .md files</button>
-          <button id="import-folder" class="btn small" title="Add every .md file in a folder, together with the pictures they use">📁 Import folder</button>
-        </div>
-      </details>
+      <button id="import-button" class="btn" type="button" title="Bring in existing Markdown notes"><span data-icon="import"></span> Import</button>
+      <dialog id="import-choose" aria-label="Import notes" data-no-guard="1">
+        <form method="dialog">
+          <h3>Import notes</h3>
+          <p class="muted small">Choose what to bring in. You can also drop files or a folder on the page.</p>
+          <div class="buttons">
+            <button id="import-files" class="btn primary" value="files" title="Add existing .md files as notes. Each gets a title from its heading (or its file name).">.md files…</button>
+            <button id="import-folder" class="btn" value="folder" title="Add every .md file in a folder, together with the pictures they use">A folder…</button>
+            <button class="btn" value="cancel">Cancel</button>
+          </div>
+        </form>
+      </dialog>
       <div class="notes-controls">
         <select id="sort" aria-label="Sort notes"><option value="updated">Recently updated</option><option value="created">Recently created</option><option value="name">Title A–Z</option></select>
         <select id="when" aria-label="Filter by date"><option value="">Any date</option><optgroup label="Updated"><option value="updated:1">Updated today</option><option value="updated:7">Updated in the last 7 days</option><option value="updated:30">Updated in the last 30 days</option></optgroup><optgroup label="Created"><option value="created:1">Created today</option><option value="created:7">Created in the last 7 days</option><option value="created:30">Created in the last 30 days</option></optgroup></select>

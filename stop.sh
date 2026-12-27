@@ -43,8 +43,12 @@ if [ ! -f "$PID_FILE" ]; then
   echo "MyHandyBox does not appear to be running."
 elif is_ours; then
   CHILDREN="$(below "$PID")"                 # listed first: once MyHandyBox is gone they can no longer be traced to it
-  if kill "$PID"; then echo "MyHandyBox stopped."; else echo "Could not stop process $PID."; exit 1; fi
+  if ! kill "$PID"; then echo "Could not stop process $PID."; exit 1; fi
   [ -n "$CHILDREN" ] && kill $CHILDREN 2>/dev/null
+  # It takes a moment to end. Say "stopped" only once it has, so that a start right after finds the port free.
+  left=50
+  while kill -0 "$PID" 2>/dev/null && [ "$left" -gt 0 ]; do sleep 0.2; left=$((left - 1)); done
+  if kill -0 "$PID" 2>/dev/null; then echo "MyHandyBox is still shutting down."; else echo "MyHandyBox stopped."; fi
 else
   echo "MyHandyBox is not running. Nothing was stopped."
 fi

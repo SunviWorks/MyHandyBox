@@ -13,6 +13,12 @@ if bash ../stop.sh --check || ! command -v dotnet >/dev/null 2>&1 || ! dotnet --
 fi
 
 # start.sh does the running (and runs MyHandyBox again after Restart). Wait until it is up, so a failure is not silent.
+# The log is emptied here first. The line that starts start.sh empties it too, but perhaps only after we have looked, and an
+# earlier run's "is running at" would then pass for this start.
+if ! : > "$LOG"; then
+  echo "MyHandyBox could not start: its log cannot be written: $LOG"
+  exit 1
+fi
 nohup bash ../start.sh < /dev/null > "$LOG" 2>&1 &
 CHILD=$!
 while kill -0 "$CHILD" 2>/dev/null && ! grep -q "MyHandyBox is running at" "$LOG"; do

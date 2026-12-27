@@ -42,16 +42,16 @@ An encrypted value looks like this on disk: `enc:v1:<base64 of nonce | tag | scr
 - **Showing.** Lists show dots. The real text is sent to the page only when you press the eye (it hides itself again after 30 seconds, and when secrets lock) or the copy button.
   Both ask for the password when secrets are locked. A copied secret stays on the clipboard until you copy something else. If your computer keeps a clipboard history, it may be kept there too.
 - **Editing.** Changing a bookmark without touching a secret needs no password: the page says "unchanged" and the stored text is kept.
-- **Searching and sharing.** Secrets are never searched, never part of **Copy for sharing**, and left out of the readable export.
+- **Searching and sharing.** Secrets are never searched, never part of **Copy for sharing**, and left out of an export unless you include them.
 - **Deleting.** A deleted bookmark keeps its encrypted text in `_deleted/bookmarks.json` until you empty the recycle bin.
 - **Changing the master password** (**Settings > Security**): every stored secret is encrypted again, all or nothing, and no copy under the old password is kept in the data folder. Copies you made yourself (a backup) still need the old one.
 
 ## 5. Sharing bookmarks with their secrets
 
 Your secrets are encrypted with **your** key, so they are useless to anyone else. To give someone some bookmarks with their passwords,
-tick them on the Bookmarks page and choose **Export > With passwords**. This makes one `.sunviworks-bookmarks` file ([the format](01-architecture.md)),
-encrypted as a whole with a **sharing password** you choose then (at least 10 characters; it is not your master password and is never stored). Even the names are inside.
-Importing it asks for that password and saves the secrets under the receiver's own master password.
+tick them on the Bookmarks page, choose **Export**, tick **Include secret values** and pick which ones go. You type a **sharing password** (at least 10 characters; it is not
+your master password and is never stored). **Only the secret values are encrypted**: names, addresses, labels and your message stay readable in the file ([the layout](01-architecture.md)).
+Without that tick the secret fields go empty, and the person importing is told how many values they have to type. Importing a file with secret values asks for the password and saves them under the receiver's own master password.
 A wrong password and a damaged file give the same message on purpose. Send the sharing password by another route than the file, and delete the file afterwards.
 
 ## 6. Other protections

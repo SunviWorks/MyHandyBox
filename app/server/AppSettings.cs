@@ -12,6 +12,7 @@
 //   "noteTimestamps"             true (default) / false: Quick Notes adds a divider and a date-time line when you type at the
 //                                END of a note after a pause; false turns that off (the Timestamp button still works)
 //   "noteTimestampPauseMinutes"  how long a pause must be (1-1440, default 10)
+//   "maxExportMegabytes"         the largest export file that can be made or imported (1-1024, default 20)
 //   "maxRequestMegabytes"        the biggest JSON request body the server accepts (1-1024, default 32). A bigger one is refused
 //                                with a message naming this key (pictures have their own 15 MB limit)
 //   "vaultAutoLockMinutes"       secrets lock again after this long without one being used (0-1440, default 10; 0 = never)
@@ -28,6 +29,7 @@ static class AppSettings
     public const int DefaultPauseMinutes = 10, MaxPauseMinutes = 1440;
 
     public const int DefaultRequestMegabytes = 32, MaxRequestMegabytesLimit = 1024;
+    public const int DefaultExportMegabytes = 20, MaxExportMegabytesLimit = 1024;
 
     public const int DefaultAutoLockMinutes = 10, MaxAutoLockMinutes = 1440;
 
@@ -44,6 +46,8 @@ static class AppSettings
     public static int MaxRequestMegabytes { get; private set; } = DefaultRequestMegabytes;
     public static int VaultAutoLockMinutes { get; private set; } = DefaultAutoLockMinutes;
     public static long MaxRequestBytes => MaxRequestMegabytes * 1024L * 1024L;
+    public static int MaxExportMegabytes { get; private set; } = DefaultExportMegabytes;
+    public static long MaxExportBytes => MaxExportMegabytes * 1024L * 1024L;
 
     // Reads the settings from the file (called at start, and again after the Welcome page saved).
     public static void Load()
@@ -56,6 +60,7 @@ static class AppSettings
         ReminderSound = "chime";
         NoteTimestampPauseMinutes = DefaultPauseMinutes;
         MaxRequestMegabytes = DefaultRequestMegabytes;
+        MaxExportMegabytes = DefaultExportMegabytes;
         VaultAutoLockMinutes = DefaultAutoLockMinutes;
         if (!File.Exists(Paths.SettingsFile)) return;
         try
@@ -87,6 +92,9 @@ static class AppSettings
             if (doc.RootElement.TryGetProperty("maxRequestMegabytes", out var megabytes) && megabytes.ValueKind == JsonValueKind.Number
                 && megabytes.TryGetInt32(out var mb) && mb >= 1 && mb <= MaxRequestMegabytesLimit)
                 MaxRequestMegabytes = mb;
+            if (doc.RootElement.TryGetProperty("maxExportMegabytes", out var exported) && exported.ValueKind == JsonValueKind.Number
+                && exported.TryGetInt32(out var largest) && largest >= 1 && largest <= MaxExportMegabytesLimit)
+                MaxExportMegabytes = largest;
             if (doc.RootElement.TryGetProperty("vaultAutoLockMinutes", out var idle) && idle.ValueKind == JsonValueKind.Number
                 && idle.TryGetInt32(out var after) && after >= 0 && after <= MaxAutoLockMinutes)
                 VaultAutoLockMinutes = after;
@@ -141,6 +149,7 @@ static class AppSettings
     [
         ("remindInWindow", true), ("reminderShowText", true), ("browserNotifications", true), ("reminderSound", "chime"), ("macNotification", true),
         ("noteTimestamps", true), ("quickStartSearch", false), ("noteTimestampPauseMinutes", DefaultPauseMinutes), ("maxRequestMegabytes", DefaultRequestMegabytes),
+        ("maxExportMegabytes", DefaultExportMegabytes),
         ("vaultAutoLockMinutes", DefaultAutoLockMinutes), ("keepLogFile", false),
     ];
 

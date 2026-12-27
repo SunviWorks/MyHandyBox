@@ -74,7 +74,7 @@ static class OtherCopy
     }
 
     // Says it in the window and, unless no browser is wanted, on a page.
-    public static void Tell(string running, string url)
+    public static void Tell(string running, string url, Action<string>? open = null)
     {
         Console.Error.WriteLine($"{Product.Name} is already running from another folder: {running}");
         Console.Error.WriteLine($"Open it at {url}. To use this copy instead, quit that one first (Menu > Quit), then start this one again.");
@@ -83,7 +83,7 @@ static class OtherCopy
         {
             var page = Path.Combine(Path.GetTempPath(), $"{Product.Slug}-already-running.html");
             File.WriteAllText(page, Page(running, Paths.RootDir, url));
-            Launcher.Open(page);
+            (open ?? Launcher.Open)(page);
         }
         catch (Exception ex) { Console.Error.WriteLine($"  Could not open the browser ({ex.Message})."); }
     }

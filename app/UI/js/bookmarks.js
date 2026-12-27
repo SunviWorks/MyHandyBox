@@ -196,8 +196,9 @@ const tagBadges = b => (b.tags.length ? h('div', { class: 'tags' }, itemTags(b.t
 function actions(b) {
   return [
     iconButton(drawnIcon('edit'), 'Edit this bookmark', () => edit(b)),
-    actionMenu('⋯', 'More actions: copy for sharing, duplicate, delete', [
+    actionMenu('⋯', 'More actions: copy for sharing, export, duplicate, delete', [
       { text: 'Copy for sharing', title: 'Copy for sharing: the name, description and values as plain text (to paste into a chat or an email)', onclick: () => copyAll(b) },
+      { text: [drawnIcon('export'), ' Export…'], title: 'Save this bookmark to a file for another person', onclick: () => exportBookmarks([b]).catch(error => showError(error.message)) },
       { text: [drawnIcon('duplicate'), ' Duplicate'], title: 'Duplicate this bookmark', onclick: () => clone(b) },
       ...itemActions('bookmark', b.id, b.name, { values: b.values }),                        // what other features offer (features.js)
       { text: 'Delete', title: 'Delete this bookmark (you can undo)', onclick: () => remove(b), danger: true },
@@ -242,19 +243,21 @@ function secretRow(v, b, masked, badgeEl, label) {
   };
   const failed = error => { if (error.code !== 'cancelled') showError(error.message); };
   let timer = null;
-  const hide = () => { clearTimeout(timer); timer = null; content.textContent = '••••••••'; content.classList.remove('open'); };
-  const show = iconButton('👁', 'Show or hide this secret', async () => {
+  const hide = () => { clearTimeout(timer); timer = null; content.textContent = '••••••••'; content.classList.remove('open'); setEye(show, false); };
+  const show = eyeButton('Show or hide this secret', async () => {
     if (timer) return hide();
     try {
       const text = await real();
       const row = content.isConnected ? content : document.querySelector(`[data-secret="${b.id} ${v.id}"]`);     // unlocking redraws the list
       if (!row) return;
+      const eye = row.parentElement.querySelector('.bm-reveal');          // the row's own: the list may have been redrawn
       row.textContent = text;
       row.classList.add('open');
-      const hideThis = () => { row.textContent = '••••••••'; row.classList.remove('open'); };
+      setEye(eye, true);
+      const hideThis = () => { row.textContent = '••••••••'; row.classList.remove('open'); setEye(eye, false); };
       if (row === content) timer = setTimeout(hide, SHOWN_FOR_MS); else setTimeout(hideThis, SHOWN_FOR_MS);
     } catch (error) { failed(error); }
-  }, 'bm-reveal');
+  }, { extraClass: 'bm-reveal' });
   content.dataset.secret = `${b.id} ${v.id}`;
   const copyIt = iconButton(drawnIcon('copy'), 'Copy this secret', async e => {
     const button = e.currentTarget;
@@ -371,86 +374,48 @@ function openSelected() {
 // ---- Export the ticked bookmarks (or all shown), and import: a browser's bookmarks.html or a .json file made with Export. Reading the files is in
 // bookmarks-pure.js. What is already here is skipped (never duplicated), and nothing is added before the person says yes.
 
-const today = () => {
-  const now = new Date(), two = n => String(n).padStart(2, '0');
-  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
-};
+// The secret fields that can go along, one row each.
+function secretsOf(picked) {
+  const rows = [];
+  for (const bookmark of picked) {
+    for (const value of bookmark.values.filter(v => v.isSecret)) {
+      let carried = !!value.value;
+      let note = '';
+      if (carried) rows.push({ key: `${bookmark.id}/${value.id}`, group: { id: bookmark.id, name: bookmark.name }, label: value.label || 'secret', note });
+    }
+  }
+  return rows;
+}
 
-async function exportSelected() {
-  const ticked = shown.filter(b => selected.has(b.id));
-  const picked = ticked.length ? ticked : shown;                   // nothing ticked: everything that is shown
+async function exportBookmarks(picked) {
   if (!picked.length) return showToast('There are no bookmarks to export.');
-  const plain = () => downloadText(bookmarksToJson(picked), `bookmarks-export-${today()}.json`);
-  if (!picked.some(hasSecret)) return plain();
-  await askHowToExport(picked, plain);
+  const notes = [];
+  await askExport({
+    title: `Export ${plural(picked.length, 'bookmark')}`,
+    secrets: secretsOf(picked),
+    notes,
+    fileName: `bookmarks-export-${todayStamp()}.json`,
+    send: body => api('/api/bookmarks/export', { ids: picked.map(b => b.id), ...body }),
+  });
 }
 
-// Passwords can go along only in a file that is encrypted as a whole; the readable file leaves them empty.
-async function askHowToExport(picked, plain) {
-  const choice = value => h('input', { type: 'radio', name: 'how', value, checked: value === 'plain' });
-  const without = choice('plain'), withSecrets = choice('secret');
-  const pass = h('input', { type: 'password', autocomplete: 'off' }), pass2 = h('input', { type: 'password', autocomplete: 'off' });
-  const passBox = h('div', { class: 'bm-share', hidden: true },
-    h('label', {}, 'Sharing password (at least 10 characters, not your master password)', pass),
-    h('label', {}, 'Type it again', pass2),
-    h('p', { class: 'muted small' }, 'The receiver needs it to open the file. Send it separately from the file.'));
-  const error = h('div', { class: 'error-text', role: 'alert' });
-  const form = h('form', { method: 'dialog' },
-    h('h3', {}, `Export ${picked.length} bookmark${picked.length === 1 ? '' : 's'}`),
-    h('label', { class: 'check' }, without, 'Without passwords: a readable file, secret fields left empty'),
-    h('label', { class: 'check' }, withSecrets, 'With passwords: the whole file is encrypted'),
-    passBox, error,
-    h('div', { class: 'buttons' }, h('button', { class: 'btn primary', value: 'ok' }, 'Export'), h('button', { class: 'btn', value: 'cancel' }, 'Cancel')));
-  form.addEventListener('change', () => { passBox.hidden = !withSecrets.checked; });
-  const dialog = h('dialog', {}, form);
-  dialog.dataset.noGuard = '1';
-  document.body.append(dialog);
-  try {
-    while ((await openDialog(dialog)) === 'ok') {
-      if (!withSecrets.checked) return plain();
-      if (pass.value !== pass2.value) { error.textContent = 'The two passwords do not match.'; continue; }
-      try {
-        const { file } = await withUnlock(() => api('/api/bookmarks/export', { ids: picked.map(b => b.id), passphrase: pass.value }));
-        return downloadText(file, `bookmarks-export-${today()}.sunviworks-bookmarks`);
-      } catch (failure) {
-        if (failure.code === 'cancelled') return;
-        error.textContent = failure.message;
-      }
-    }
-  } finally { dialog.remove(); }
+// What is ticked, or with nothing ticked everything that is shown.
+function exportSelected() {
+  const ticked = shown.filter(b => selected.has(b.id));
+  return exportBookmarks(ticked.length ? ticked : shown);
 }
 
-// A file made with "With passwords": ask for its sharing passphrase, say what would be added, then add it.
-async function importProtected(file) {
-  const pass = h('input', { type: 'password', autocomplete: 'off' });
-  const error = h('div', { class: 'error-text', role: 'alert' });
-  const dialog = h('dialog', {}, h('form', { method: 'dialog' },
-    h('h3', {}, 'This file is protected'),
-    h('label', {}, 'Sharing password', pass), error,
-    h('div', { class: 'buttons' }, h('button', { class: 'btn primary', value: 'ok' }, 'Open'), h('button', { class: 'btn', value: 'cancel' }, 'Cancel'))));
-  dialog.dataset.noGuard = '1';
-  document.body.append(dialog);
-  let counts = null;
-  const send = dryRun => api('/api/bookmarks/import', { file, passphrase: pass.value, dryRun });
-  try {
-    while (!counts && (await openDialog(dialog)) === 'ok') {
-      try { counts = await send(true); }
-      catch (failure) { error.textContent = failure.message; }
-    }
-  } finally { dialog.remove(); }
-  if (!counts) return;
-  const { added, skipped, secrets, empty } = counts;
-  if (!added) { showToast('Nothing to import: what is in this file is already here.'); return; }
-  const question = `Import ${added} bookmark${added === 1 ? '' : 's'}?` + (secrets ? `\n\nWith ${secrets} secret${secrets === 1 ? '' : 's'}, saved under your master password.` : '')
-    + (skipped ? `\n\n${skipped} already here and skipped.` : '') + emptyNote(empty);
-  if (!await askYesNo(question, { title: 'Import bookmarks', okLabel: 'Import' })) return;
-  await withUnlock(() => send(false));
+// A file made with Export (or written by hand in the same shape): the server reads it and says what it would do.
+async function importExportFile(file) {
+  const send = extra => api('/api/bookmarks/import', { file, ...extra });
+  const done = await runImport({ noun: 'bookmark', send, emptyNote });
+  if (!done) return;
   await load();
-  showToast(`Imported ${added}.` + (empty ? ' Fill in the values that came without text.' : ''), { ms: 10000 });
+  showToast(`Imported ${done.added + done.updated + done.copied}.` + (done.empty ? ' Fill in the values that came without text.' : ''), { ms: 10000 });
 }
 
 // Said before an import: values that come without any text (a file made by another product).
-const emptyNote = count => (count ? `\n\n${count} value${count === 1 ? ' has' : 's have'} no text. ${count === 1 ? 'It comes' : 'They come'} in empty: fill ${count === 1 ? 'it' : 'them'} in afterwards.` : '');
+const emptyNote = count => (count ? `${count} value${count === 1 ? ' has' : 's have'} no text. ${count === 1 ? 'It comes' : 'They come'} in empty: fill ${count === 1 ? 'it' : 'them'} in afterwards.` : '');
 
 const sameAddress = url => url.trim().replace(/^(https?:\/\/[^/]+)/i, m => m.toLowerCase()).replace(/\/+$/, '');
 
@@ -471,12 +436,6 @@ function fromBrowserFile(html) {
   return { fresh: [...byAddress].filter(([key]) => !have.has(key)).map(([, b]) => b), total: byAddress.size, note: 'Folder names become tags.' };
 }
 
-function fromJsonFile(text) {
-  const have = new Set(bookmarks.map(bookmarkKey));
-  const unique = new Map(parseBookmarksJson(text).map(b => [bookmarkKey(b), b]));
-  return { fresh: [...unique].filter(([key]) => !have.has(key)).map(([, b]) => b), total: unique.size, note: '' };
-}
-
 // From Home's "Import bookmarks": a browser only opens its file chooser after a click, so this says what to choose and offers it.
 function showImportHelp() {
   const dialog = h('dialog', {}, h('form', { method: 'dialog' },
@@ -495,8 +454,8 @@ async function importBookmarks() {
   if (!file) return;
   try {
     const text = await file.text();
-    if (isProtectedFile(text)) return await importProtected(text);       // told by what is in the file: it may have been renamed
-    const { fresh, total, note } = /\.json$/i.test(file.name) ? fromJsonFile(text) : fromBrowserFile(text);
+    if (text.trimStart().startsWith('{') || /\.json$/i.test(file.name)) return await importExportFile(text);   // told by what is in the file: it may have been renamed
+    const { fresh, total, note } = fromBrowserFile(text);
     if (!fresh.length) { showToast(`Nothing to import: ${total === 1 ? 'the bookmark in this file is' : `all ${total} bookmarks in this file are`} already here.`); return; }
     const skipped = total - fresh.length;
     const empty = fresh.reduce((sum, b) => sum + b.values.filter(hasNoText).length, 0);

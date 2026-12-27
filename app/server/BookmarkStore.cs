@@ -135,30 +135,113 @@ class BookmarkStore(Vault vault)
         }
     }
 
-    // Adds the bookmarks of an opened file that are not here yet (same name and same readable fields = already here), all in one
-    // write, encrypting their secrets with THIS vault. dryRun only counts. Secrets = secret fields that come with what is added.
-    // Empty = values that came without any text (a file from another product can hold what this one has no place for): they come in empty.
-    public (int Added, int Skipped, int Secrets, int Empty) Import(IReadOnlyList<Bookmark> incoming, bool dryRun)
+    static readonly Regex UsableId = new("^[A-Za-z0-9_-]{1,40}$", RegexOptions.Compiled);
+
+    // Takes in the bookmarks of an export file, all in one write, encrypting their secrets with THIS vault. A secret text that is
+    // null is one the file does not carry: an update keeps what is stored, a new bookmark gets an empty field. A bookmark with the
+    // same id (or the same name and readable fields) and the same content is left alone. One that differs is kept as it is unless
+    // the decision for it (by the incoming id) says "update" (mine goes to the deleted list) or "copy". dryRun only counts.
+    // Secrets = secret texts that come in. Empty = fields that came without any text (another product can hold what this one cannot).
+    public ImportPlan Import(IReadOnlyList<Bookmark> incoming, IReadOnlyDictionary<string, string>? choices, bool dryRun)
     {
         lock (gate)
         {
             var all = Read(Paths.BookmarksFile);
-            var here = all.Select(Key).ToHashSet();
-            var fresh = incoming.Where(b => here.Add(Key(b))).ToList();
-            var secrets = fresh.Sum(b => b.Values.Count(v => v.IsSecret && Texts(v).Any(text => !string.IsNullOrEmpty(text))));
-            var empty = fresh.Sum(b => b.Values.Count(HasNoText));
-            if (!dryRun)
+            var mine = all.ToList();                                      // what was here before this import
+            var setAside = new List<Bookmark>();
+            var conflicts = new List<ImportConflict>();
+            var seen = new HashSet<string>();
+            int added = 0, same = 0, updated = 0, copied = 0, secrets = 0, empty = 0;
+
+            for (var i = 0; i < incoming.Count; i++)
             {
-                var added = fresh.Select(b => { b.Id = ""; b.Pinned = false; b.Imported = true; var made = Clean(b, null); Audit.StampNew(made); return made; }).ToList();   // every one checked first
-                foreach (var bookmark in added)
+                var theirs = incoming[i];
+                var key = UsableId.IsMatch(theirs.Id) ? theirs.Id : $"#{i + 1}";
+                if (!seen.Add(key)) continue;                             // twice in the file
+                var match = mine.FirstOrDefault(b => b.Id == theirs.Id) ?? mine.FirstOrDefault(b => Key(b) == Key(theirs));
+                if (match != null && Same(match, theirs)) { same++; continue; }
+
+                var reason = match != null ? "changed" : "name";
+                match ??= mine.FirstOrDefault(b => SameName(b.Name, theirs.Name));
+                var choice = "add";
+                if (match != null)
                 {
-                    bookmark.Name = FreeName(bookmark.Name, all);
-                    all.Add(bookmark);
+                    choice = choices?.GetValueOrDefault(key) ?? (reason == "changed" ? "keep" : "copy");
+                    if (choice is not ("keep" or "update" or "copy")) throw new ArgumentException($"'{choice}' is not a choice. Use keep, update or copy.");
+                    conflicts.Add(new ImportConflict(key, theirs.Name, reason, choice));
+                    if (choice == "keep") continue;
+                }
+
+                if (choice == "add") added++; else if (choice == "copy") copied++; else updated++;
+                secrets += theirs.Values.Where(v => v.IsSecret).Sum(v => Texts(v).Count(text => !string.IsNullOrEmpty(text)));
+                var kept = choice == "update" ? match : null;             // a secret that was not sent stays as it is here
+                empty += theirs.Values.Count(v => HasNoText(v) || SecretStillMissing(v, kept));
+                if (dryRun) continue;
+
+                var old = choice == "update" ? all.First(b => b.Id == match!.Id) : null;
+                var idIsFree = UsableId.IsMatch(theirs.Id) && choice != "copy" && all.All(b => b == old || b.Id != theirs.Id);
+                var made = Clean(Prepared(theirs, old, idIsFree ? theirs.Id : old?.Id ?? Guid.NewGuid().ToString("N")), old);
+                made.Name = FreeName(made.Name, all.Where(b => b != old).ToList());
+                if (old == null)
+                {
+                    made.Pinned = false;
+                    Audit.StampNew(made);
+                    all.Add(made);
+                    continue;
+                }
+                made.Pinned = old.Pinned;
+                made.CreatedBy = old.CreatedBy;
+                made.CreatedAt = old.CreatedAt;
+                Audit.StampEdit(made);
+                all[all.IndexOf(old)] = made;
+                old.Id = Guid.NewGuid().ToString("N");                    // theirs has the id now; Undo of the set-aside one adds it beside
+                old.DeletedAt = DateTime.UtcNow;
+                setAside.Add(old);
+            }
+
+            if (!dryRun && added + copied + updated > 0)
+            {
+                if (setAside.Count > 0)
+                {
+                    Directory.CreateDirectory(Paths.DeletedDir);
+                    Write(Paths.DeletedBookmarksFile, Read(Paths.DeletedBookmarksFile).Concat(setAside).TakeLast(KeepDeleted).ToList());   // written first
                 }
                 Write(Paths.BookmarksFile, all);
             }
-            return (fresh.Count, incoming.Count - fresh.Count, secrets, empty);
+            return new ImportPlan(added, same, updated, copied, secrets, empty, conflicts);
         }
+    }
+
+    // The incoming bookmark made ready for Clean. With `old` (an update) its fields take the ids of the stored ones, so that a text
+    // the file does not carry can be kept; without, such a text is empty.
+    static Bookmark Prepared(Bookmark theirs, Bookmark? old, string id)
+    {
+        var taken = new HashSet<string>(theirs.Values.Select(v => v.Id));
+        var values = theirs.Values.Select(v =>
+        {
+            var stored = old?.Values.FirstOrDefault(o => o.Id == v.Id)
+                         ?? old?.Values.FirstOrDefault(o => !taken.Contains(o.Id) && o.IsSecret == v.IsSecret && o.Label == v.Label);
+            var value = new BookmarkValue { Id = stored?.Id ?? v.Id, Label = v.Label, IsSecret = v.IsSecret, Value = v.Value ?? (stored == null ? "" : null) };
+            if (stored != null) taken.Add(stored.Id);
+            return value;
+        }).ToList();
+        return new Bookmark { Id = id, Name = theirs.Name, Description = theirs.Description, Tags = theirs.Tags, Values = values, Imported = true };
+    }
+
+    // Would taking theirs change nothing? Secrets are compared only where the file carries them.
+    bool Same(Bookmark mine, Bookmark theirs)
+    {
+        if (mine.Name.Trim() != theirs.Name.Trim() || mine.Description.Trim() != theirs.Description.Trim()) return false;
+        if (!mine.Tags.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(theirs.Tags.Select(t => t.Trim()).Where(t => t != ""))) return false;
+        if (mine.Values.Count != theirs.Values.Count) return false;
+        bool Differs(BookmarkValue stored, string? sent, string? kept) =>
+            stored.IsSecret ? !string.IsNullOrEmpty(sent) && Plain(stored, kept) != sent : (sent ?? "").Trim() != (kept ?? "").Trim();
+        for (var i = 0; i < mine.Values.Count; i++)
+        {
+            var (a, b) = (mine.Values[i], theirs.Values[i]);
+            if (a.Label != b.Label.Trim() || a.IsSecret != b.IsSecret || Differs(a, b.Value, a.Value)) return false;
+        }
+        return true;
     }
 
     // Two bookmarks never share a name: search would show them as the same thing. Where one comes in by itself (import,
@@ -184,6 +267,9 @@ class BookmarkStore(Vault vault)
     }
 
     static bool HasNoText(BookmarkValue v) => !v.IsSecret && Texts(v).All(string.IsNullOrEmpty);
+
+    static bool SecretStillMissing(BookmarkValue theirs, Bookmark? kept) => theirs.IsSecret && Texts(theirs).All(string.IsNullOrEmpty)
+        && !(kept?.Values.Any(mine => mine.IsSecret && (mine.Id == theirs.Id || mine.Label == theirs.Label) && Texts(mine).Any(t => !string.IsNullOrEmpty(t))) ?? false);
 
     // Creates the bookmark, or updates it when input.Id matches an existing one. Returns the id and any warnings
     // (a warning never stops the save: pattern matching only guesses).

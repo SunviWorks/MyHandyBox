@@ -12,6 +12,9 @@ using System.Text;
 
 record DesktopWindow(nint Handle, string Title, string ClassName);
 
+// What is on screen, and what is done to a window found there: the real desktop, or a test's stand-in.
+record Desktop(Func<IReadOnlyList<DesktopWindow>> Windows, Action<nint> Maximise, Action<nint> KeepOnTop, int PauseMs = 150);
+
 static class NewWindow
 {
     static readonly string[] BrowserClasses = ["Chrome_WidgetWin_1", "MozillaWindowClass"];      // Edge, Chrome and relatives; Firefox
@@ -22,38 +25,46 @@ static class NewWindow
 
     // The window stays above the others until it is closed, without taking the keyboard, and its taskbar button flashes.
     [SupportedOSPlatform("windows")]
-    public static async Task KeepOnTopWhenItAppears(IReadOnlySet<nint> before, string startsWith)
+    public static async Task KeepOnTopWhenItAppears(IReadOnlySet<nint> before, string startsWith, Desktop? desktop = null)
     {
-        const int NoSize = 0x1, NoMove = 0x2, NoActivate = 0x10, Show = 0x40;
-        for (var attempt = 0; attempt < 100; attempt++)
+        desktop ??= Real();
+        var window = await WaitFor(before, startsWith, desktop, attempts: 100);
+        if (window != 0) desktop.KeepOnTop(window);
+        else Console.WriteLine("  [warn] The reminder window was not found, so it may be behind other windows.");
+    }
+
+    static async Task<nint> WaitFor(IReadOnlySet<nint> before, string startsWith, Desktop desktop, int attempts)
+    {
+        for (var attempt = 0; attempt < attempts; attempt++)
         {
-            await Task.Delay(150);
-            var window = Pick(before, Visible(), startsWith);
-            if (window == 0) continue;
+            await Task.Delay(desktop.PauseMs);
+            var window = Pick(before, desktop.Windows(), startsWith);
+            if (window != 0) return window;
+        }
+        return 0;
+    }
+
+    [SupportedOSPlatform("windows")]
+    public static Desktop Real() => new(Visible,
+        window => { ShowWindow(window, Maximise); SetForegroundWindow(window); },
+        window =>
+        {
+            const int NoSize = 0x1, NoMove = 0x2, NoActivate = 0x10, Show = 0x40;
             SetWindowPos(window, -1, 0, 0, 0, 0, NoSize | NoMove | NoActivate | Show);      // -1: topmost
             FlashWindow(window, true);
-            return;
-        }
-        Console.WriteLine("  [warn] The reminder window was not found, so it may be behind other windows.");
-    }
+        });
 
     [SupportedOSPlatform("windows")]
     public static HashSet<nint> Handles() => Visible().Select(w => w.Handle).ToHashSet();
 
     // Waits (a few seconds at most) for the new window to show its title.
     [SupportedOSPlatform("windows")]
-    public static async Task MaximiseWhenItAppears(IReadOnlySet<nint> before)
+    public static async Task MaximiseWhenItAppears(IReadOnlySet<nint> before, Desktop? desktop = null)
     {
-        for (var attempt = 0; attempt < 60; attempt++)
-        {
-            await Task.Delay(150);
-            var window = Pick(before, Visible());
-            if (window == 0) continue;
-            ShowWindow(window, Maximise);
-            SetForegroundWindow(window);
-            return;
-        }
-        Console.WriteLine("  [warn] The new browser window was not found, so it was not maximised.");
+        desktop ??= Real();
+        var window = await WaitFor(before, "", desktop, attempts: 60);
+        if (window != 0) desktop.Maximise(window);
+        else Console.WriteLine("  [warn] The new browser window was not found, so it was not maximised.");
     }
 
     [SupportedOSPlatform("windows")]

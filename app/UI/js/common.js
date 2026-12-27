@@ -203,6 +203,37 @@ function iconButton(icon, title, onclick, extraClass = '') {
   return button;
 }
 
+// A box with its own small buttons inside, at its right end (show, copy): the one way a box carries buttons. A button about
+// the whole field (lock, remove) stays outside the box.
+const boxWithTools = (input, ...tools) => h('span', { class: 'box-tools' }, input, ...tools);
+
+// The eye of a secret: open while the text is hidden, covered while it shows. The same everywhere.
+function setEye(button, shown) {
+  button.classList.add('eye');
+  button.textContent = shown ? '🙈' : '👁';
+  aria(button, { pressed: Boolean(shown) });          // a caller may hand over the shown text itself
+}
+
+// Every eye is made here, so each one says from the start whether the value is shown.
+function eyeButton(title, onclick, { shown = false, extraClass = '' } = {}) {
+  const button = iconButton('👁', title, onclick, extraClass);
+  setEye(button, shown);
+  return button;
+}
+
+// A password box of a pop-up: its name in grey inside, as in a search box, and the eye at its right end. conceal() hides
+// the text again, for a pop-up that is opened more than once.
+function passwordBox(name, input) {
+  input.placeholder = name;
+  aria(input, { label: name });
+  const eye = eyeButton('Show or hide the password', () => show(input.type === 'password'));
+  const show = shown => { input.type = shown ? 'text' : 'password'; setEye(eye, shown); };
+  show(false);
+  const box = boxWithTools(input, eye);
+  box.conceal = () => show(false);
+  return box;
+}
+
 // What a saved value is called on screen: a secret, or (when it is not encrypted) config.
 const kindWord = item => (item.isSecret ? 'secret' : 'config');
 

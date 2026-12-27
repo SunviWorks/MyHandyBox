@@ -352,6 +352,7 @@ if (!EMBED) {
   document.body.append(filesInput, folderInput);
   for (const input of [filesInput, folderInput])
     input.addEventListener('change', () => { const sources = fromFileList(input.files); input.value = ''; if (sources.length) runImport(sources); });
+  document.getElementById('import-button').addEventListener('click', () => openDialog(document.getElementById('import-choose')));
   document.getElementById('import-files').addEventListener('click', () => filesInput.click());
   document.getElementById('import-folder').addEventListener('click', () => folderInput.click());
 

@@ -48,16 +48,19 @@ partial class WebServer
             {
                 var body = await ReadBodyAsync(request);
                 var ids = body.Required("ids").EnumerateArray().Select(i => i.GetString() ?? "").ToList();
-                await SendJsonAsync(response, new { file = BookmarkShare.Export(bookmarks, ids, body.Required("passphrase").GetString() ?? "") });
+                var file = BookmarkShare.Export(bookmarks, ids, body.OptionalStrings("secrets") ?? [], body.OptionalString("passphrase") ?? "", body.OptionalString("message"));
+                await SendJsonAsync(response, new { file });
                 break;
             }
 
             case "POST /api/bookmarks/import":
             {
-                var body = await ReadBodyAsync(request);
-                var (added, skipped, secrets, empty) = BookmarkShare.Import(bookmarks, body.Required("file").GetString() ?? "", body.Required("passphrase").GetString() ?? "", body.Required("dryRun").GetBoolean());
+                var body = await ReadImportBodyAsync(request);
+                var choices = body.OptionalObject("decisions")?.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.ToString());
+                var plan = BookmarkShare.Import(bookmarks, body.Required("file").GetString() ?? "",
+                    new ImportRequest(body.OptionalString("passphrase") ?? "", body.Required("dryRun").GetBoolean(), choices));
                 tags.Ensure(bookmarks.List().SelectMany(b => b.Tags));
-                await SendJsonAsync(response, new { added, skipped, secrets, empty });
+                await SendJsonAsync(response, plan);
                 break;
             }
 

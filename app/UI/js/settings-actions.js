@@ -25,10 +25,10 @@ function settingsActions() {
     const ok = h('button', { class: 'btn primary', value: 'ok' }, 'Change');
     const form = h('form', { method: 'dialog' },
       h('h3', {}, 'Change the master password'),
-      h('p', { class: 'muted small' }, 'The new one is not stored anywhere. If you forget it, what it protects cannot be recovered. Files you exported keep their own sharing password.'),
-      h('label', {}, 'Current password', current),
-      h('label', {}, 'New password (at least 10 characters)', next),
-      h('label', {}, 'Type the new one again', again),
+      h('p', { class: 'muted small' }, 'At least 10 characters. It is not stored anywhere. If you forget it, what it protects cannot be recovered. Files you exported keep their own sharing password.'),
+      passwordBox('Current password', current),
+      passwordBox('New password', next),
+      passwordBox('Type the new one again', again),
       error,
       h('div', { class: 'buttons' }, ok, h('button', { class: 'btn', value: 'cancel' }, 'Cancel')));
     const dialog = h('dialog', {}, form);

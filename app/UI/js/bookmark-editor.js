@@ -29,30 +29,42 @@ function bookmarkFieldEditor(initial, {
   };
   const kept = text => storedSecret && !!text;                       // a mask: the real text is not here
 
+  // Every box of a secret has its own eye: showing one value shows no other.
+  const eyes = [];
+  const boxWithEye = (input, what) => {
+    const eye = eyeButton(`Show or hide ${what}`, async () => {
+      if (input.type === 'text') input.type = 'password';
+      else if (await uncover(input)) input.type = 'text';
+      setEye(eye, input.type === 'text');
+    }, { extraClass: 'bm-show' });
+    eyes.push(eye);
+    return boxWithTools(input, eye);
+  };
+
   const label = h('input', { class: 'bm-row-label', value: initial.label ?? '', placeholder: 'Label (optional)', autocomplete: 'off' });
   const value = textInput(stored.value, kept(stored.value));
   value.classList.add('bm-row-value');
   const inputs = [value];
   let solo = false;                                                          // the form says so: one unnamed field
 
-  // Fetches the stored texts and puts them in the boxes that still stand for them. False when the person did not unlock.
-  async function uncover() {
-    const masked = inputs.some(input => input.dataset.kept)
+  // Fetches the stored texts and puts one in the box asked for, or each in its box when none is named (the lock comes off).
+  // A box that was not asked for stays empty, so what is typed into it replaces the saved value instead of adding to it.
+  // False when the person did not unlock.
+  async function uncover(only) {
+    const wanted = only ? [only] : inputs;
+    const masked = wanted.some(input => input.dataset.kept)
     ;
     if (!masked) return true;
     let real;
     try { real = await reveal(); }
     catch (error) { if (error.code !== 'cancelled') showError(error.message); return false; }
     stored.value = real.value;
-    if (value.dataset.kept) value.value = real.value;
+    if (value.dataset.kept && wanted.includes(value)) value.value = real.value;
     return true;
   }
 
-  const show = iconButton('👁', 'Show or hide this value', async () => {
-    if (value.type === 'password') {
-      if (await uncover()) inputs.forEach(input => { input.type = 'text'; });
-    } else inputs.forEach(input => { input.type = 'password'; });
-  }, 'bm-show');
+  const valueBox = boxWithEye(value, 'this value');
+  valueBox.classList.add('bm-row-box');
   const lock = iconButton('🔒', 'Secret: keep this value encrypted', async () => {
     if (secret) {
       // taking the lock off shows the text and saves it readable, so it is asked about when something was protected
@@ -70,14 +82,14 @@ function bookmarkFieldEditor(initial, {
     onRemove();
   }, 'danger bm-remove');
 
-  // Eye, lock and remove stay at the end of the first line: the lock is for every box of the field.
-  const line = h('div', { class: 'bm-row-line' }, label, value,
-    show, lock, remove);
+  // Lock and remove stay at the end of the first line: they are for the whole field.
+  const line = h('div', { class: 'bm-row-line' }, label, valueBox,
+    lock, remove);
 
   const sync = () => {
     aria(lock, { pressed: secret });
     lock.textContent = secret ? '🔒' : '🔓';
-    show.hidden = !secret;
+    eyes.forEach(eye => { eye.hidden = !secret; setEye(eye, false); });
     inputs.forEach(input => {
       input.type = secret ? 'password' : 'text';
       input.placeholder = input.dataset.kept ? KEPT_HINT : secret ? 'Type the secret' : initial.example ?? (preset ? '' : VALUE_HINT);

@@ -47,27 +47,24 @@ The program uses no third-party library.
 Your name and the data folder's place are in `app/myhandybox.settings.json`, which belongs to this computer, not to the data.
 Never share `vault.json` or `bookmarks.json` with locked fields together with a weak master password: see [02](02-secret-management.md).
 
-## 5. Bookmark files (one format for every SunviWorks product)
+## 5. Bookmark files (one layout for every SunviWorks product)
 
-A bookmark file made by one SunviWorks product opens in another, so the format is fixed and versioned. The file's name does not matter: the content says what it is.
-
-**Readable file** (Export > Without passwords; secret values are left out):
+A bookmark file made by one SunviWorks product opens in another, so the layout is fixed and versioned. The file's name does not matter: the content says what it is.
 
 ```json
-{ "bookmarks": [ {
-    "name": "Orders dashboard", "description": "", "tags": ["work"],
-    "values": [ { "label": "URL", "value": "https://example.com" },
-                { "label": "Password", "value": "", "isSecret": true } ] } ] }
+{ "format": "sunviworks-export", "content": "bookmarks", "version": 1,
+  "message": "Optional words from the sender",
+  "bookmarks": [ {
+    "id": "b1f0…", "name": "Orders dashboard", "description": "", "tags": ["work"],
+    "values": [ { "id": "v1", "label": "URL", "value": "https://example.com", "isSecret": false },
+                { "id": "v2", "label": "Password", "value": "", "isSecret": true } ] } ],
+  "secrets": { "kdf": "PBKDF2-SHA256", "iterations": 1000000, "salt": "<base64>", "data": "enc:v1:<…>" } }
 ```
 
-A reader keeps a bookmark that has a name and at least one value, ignores every key it does not know, and treats a missing key as empty.
-A file from a product that can keep a different value per situation has more keys; MyHandyBox uses the `value` of a field and ignores the rest.
-When that value is empty it keeps the field empty and tells you to fill it in.
-
-**Sealed file** (Export > With passwords, `.sunviworks-bookmarks`): one JSON object
-`{ "format": "sunviworks-bookmarks", "version": 1, "kdf": "PBKDF2-SHA256", "iterations": 1000000, "salt": "<base64>", "data": "<base64>" }`.
-`data` is `nonce (12 bytes) + tag (16 bytes) + ciphertext` of the readable file's JSON (this time with the secret values), AES-256-GCM, with the key made from the
-sharing password (at least 10 characters) and `salt` by PBKDF2-SHA256. A reader refuses another `format`, a `version` it does not know and a wrong password.
+Everything is readable except the secret values. `secrets` is there only when the sender included some; they are encrypted (AES-256-GCM) with a key made from the sharing password
+(at least 10 characters) by PBKDF2-SHA256, and an import warns when the readable part was edited afterwards. A reader refuses another `format` or `content`, a newer `version`,
+a wrong password and a file over its size limit (20 MB by default, changed in **Settings**). It keeps a bookmark that has a name and at least one value, ignores every key it does not
+know, and treats a missing key as empty. A file from a product that can keep a different value per situation has more keys; MyHandyBox uses the `value` of a field and ignores the rest.
 
 ## 6. Known limits
 

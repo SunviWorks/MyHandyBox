@@ -35,7 +35,7 @@ static class DataFile
 
     // Windows refuses to replace a file that anything has open at that moment (another request reading it, a virus scanner),
     // so it is tried again for about a second before the person is told.
-    static void Replace(string temp, string path)
+    internal static void Replace(string temp, string path)
     {
         for (var attempt = 1; ; attempt++)
         {

@@ -32,11 +32,13 @@ partial class WebServer
     readonly Action requestStop;
     readonly Action<bool>? requestRestart;     // null: not started by a start script, so nothing would start it again
     readonly Action<string> openFolder;
+    readonly TimeSpan tickEvery;
 
     public string Url { get; }
 
-    public WebServer(int port, AppServices? services, Action requestStop, Action<bool>? requestRestart = null, Action<string>? openFolder = null)
+    public WebServer(int port, AppServices? services, Action requestStop, Action<bool>? requestRestart = null, Action<string>? openFolder = null, TimeSpan? tickEvery = null)
     {
+        this.tickEvery = tickEvery ?? TimeSpan.FromSeconds(5);
         this.requestRestart = requestRestart;
         this.openFolder = openFolder ?? Launcher.OpenFolder;
         this.port = port;
@@ -85,27 +87,6 @@ partial class WebServer
         }
         listener.Stop();
         await ticking;
-    }
-
-    // What features do by themselves (Feature.Tick). A problem is said once, not every few seconds.
-    async Task TickAsync(CancellationToken stop)
-    {
-        var said = new HashSet<string>();
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
-        try
-        {
-            while (await timer.WaitForNextTickAsync(stop))
-            {
-                if (services is not { } ready) continue;
-                foreach (var feature in Features.All)
-                    try { feature.Tick(ready, Url); }
-                    catch (Exception ex)
-                    {
-                        if (said.Add(feature.Id + ex.Message)) Console.WriteLine($"  [warn] {feature.Id}: {ex.Message}");
-                    }
-            }
-        }
-        catch (OperationCanceledException) { /* silent-ok: the server is stopping */ }
     }
 
     // ---- request routing --------------------------------------------------

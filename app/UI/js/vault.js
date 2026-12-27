@@ -80,16 +80,16 @@ function buildUnlockDialog() {
   const help = h('p', { class: 'muted small', style: 'margin:0' });
   const pass = h('input', { type: 'password', autocomplete: 'off' });
   const pass2 = h('input', { type: 'password', autocomplete: 'off' });
-  const confirmRow = h('label', {}, 'Type it again', pass2);
+  const master = passwordBox('Master password', pass), confirmRow = passwordBox('Type it again', pass2);
   const error = h('div', { class: 'error-text' });
   // The main button comes first so Enter presses it; CSS shows it on the right.
   const ok = h('button', { class: 'btn primary', value: 'ok' });
   const dialog = h('dialog', {}, h('form', { method: 'dialog' },
     h('div', {}, title, help),
-    h('label', {}, 'Master password', pass),
-    confirmRow, error,
+    master, confirmRow, error,
     h('div', { class: 'buttons' }, ok, h('button', { class: 'btn', value: 'cancel' }, 'Cancel'))));
   dialog.dataset.noGuard = '1';                 // a passphrase is not something to warn about losing
+  dialog.addEventListener('close', () => { master.conceal(); confirmRow.conceal(); });      // hidden again next time
   document.body.append(dialog);
   return { dialog, title, help, pass, pass2, confirmRow, error, ok };
 }

@@ -67,52 +67,6 @@ function parseBrowserBookmarks(html) {
   return found;
 }
 
-// A file made by Export "With passwords" (sealed: the format is named inside it, whatever the file is called).
-function isProtectedFile(text) {
-  try {
-    const file = JSON.parse(text);          // the sealed envelope (see ShareFile.cs): a format name, the salt and the encrypted data. A plain file may carry a "format" of its own
-    return !!file && typeof file === 'object' && [file.format, file.salt, file.data].every(part => typeof part === 'string');
-  }
-  catch { return false; }          // silent-ok: not JSON at all, so it is a browser's bookmarks file
-}
-
-// ---- MyHandyBox's own export: the same shape as bookmarks.json, with only what a bookmark IS. The id, the pin and who made or
-// changed it and when belong to this copy of the app and stay here.
-// A secret field keeps its place; its text only with keepSecrets (reading a file, where it is what the person typed).
-function portableBookmark(b, { keepSecrets = true } = {}) {
-  return {
-    name: String(b.name ?? ''),
-    description: String(b.description ?? ''),
-    tags: (Array.isArray(b.tags) ? b.tags : []).map(String),
-    values: b.values.map(v => {
-      const hide = !!v?.isSecret && !keepSecrets;
-      return { label: String(v?.label ?? ''), value: hide ? '' : String(v?.value ?? ''),
-        ...(v?.isSecret ? { isSecret: true } : {}) };
-    }),
-  };
-}
-
-function bookmarksToJson(list) {
-  return JSON.stringify({ bookmarks: list.map(b => portableBookmark(b, { keepSecrets: false })) }, null, 2);
-}
-
-// The bookmarks in such a file (or in somebody's bookmarks.json). Throws an Error with a message for the person when there are none.
-function parseBookmarksJson(text) {
-  let data;
-  try { data = JSON.parse(text.replace(/^\ufeff/, '')); }
-  catch (error) { throw new Error(`This file is not valid JSON (${error.message}).`); }
-  const list = (Array.isArray(data?.bookmarks) ? data.bookmarks : []).filter(b => b && b.name && Array.isArray(b.values) && b.values.length);
-  if (!list.length) throw new Error('There are no bookmarks in this file. Choose a file made with Export on the Bookmarks page.');
-  return list.map(b => portableBookmark(b));
-}
-
-// Two bookmarks with the same key are the same bookmark (an import skips it): same name, same values.
-function bookmarkKey(b) {
-  const { name, values } = portableBookmark(b, { keepSecrets: false });      // secrets cannot be compared without unlocking
-  return JSON.stringify([name.trim().toLowerCase(), values.map(v => [v.label.trim(), v.value.trim(),
-  ])]);
-}
-
 // A value that came without any text: what a file made by another product had for it was meant for something this one does not have.
 const hasNoText = v => !v.isSecret && ![v.value,
 ].some(text => String(text ?? '').trim());

@@ -64,15 +64,16 @@ class ReminderAlerts(HostOs os, Action<ProcessStartInfo> start, Action<byte[]> p
         var wave = Wave(name);
         if (os == HostOs.Windows) { playBytes(wave); return; }
         var file = Path.Combine(Path.GetTempPath(), $"{Product.Slug}-{Environment.UserName}-{name}.wav");
+        // written under a new name first, so whatever is already at that name is replaced, never written into
+        var fresh = file + "." + Guid.NewGuid().ToString("N")[..8];
         try
         {
-            // written under a new name first, so whatever is already at that name is replaced, never written into
-            var fresh = file + "." + Guid.NewGuid().ToString("N")[..8];
             File.WriteAllBytes(fresh, wave);
             File.Move(fresh, file, overwrite: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            DataFile.TryDeleteFile(fresh);
             Warn($"Could not prepare the reminder sound: {ex.Message}");
             return;
         }

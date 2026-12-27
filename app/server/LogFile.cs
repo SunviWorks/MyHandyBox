@@ -13,21 +13,25 @@ static class LogFile
     const long MaxBytes = 2 * 1024 * 1024;
 
     // Console output and errors are written to the log too. A log that cannot be opened is only mentioned: MyHandyBox starts anyway.
-    public static void Install()
+    // Returns the log that was opened (the program keeps it until it ends), or null.
+    public static IDisposable? Install(string? folder = null)
     {
+        folder ??= Paths.LogDir;
         try
         {
-            var file = Path.Combine(Paths.LogDir, $"{Product.Slug}.log");
-            Directory.CreateDirectory(Paths.LogDir);
+            var file = Path.Combine(folder, $"{Product.Slug}.log");
+            Directory.CreateDirectory(folder);
             Roll(file, MaxBytes);
             var writer = TextWriter.Synchronized(new StreamWriter(new FileStream(file, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete), new UTF8Encoding(false)) { AutoFlush = true });
             Console.SetOut(new LogTee(Console.Out, writer));
             Console.SetError(new LogTee(Console.Error, writer));
             Console.WriteLine($"  Log file: {file}");
+            return writer;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Console.WriteLine($"  [warn] No log file is kept ({ex.Message}).");
+            return null;
         }
     }
 
