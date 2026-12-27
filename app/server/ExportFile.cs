@@ -14,24 +14,54 @@ using System.Text.Json.Nodes;
 
 sealed record SealedSecrets(string Kdf, int Iterations, string Salt, string Data);
 
-// One item of a file that clashes with one that is here. Reason: "changed" (the same item, different content) or "name" (another
-// item of the same name). Choice: "keep" mine, "update" mine with theirs, or add theirs as a "copy".
-sealed record ImportConflict(string Id, string Name, string Reason, string Choice);
-
-// What an import would do (a dry run) or did.
-sealed record ImportPlan(int Added, int Same, int Updated, int Copied, int Secrets, int Empty, List<ImportConflict> Conflicts)
-{
-    public string Message { get; init; } = "";
-    public bool NeedsPassword { get; init; }          // the file holds secret values and no password was given yet
-    public bool ChangedFile { get; init; }            // the readable part was edited after the file was exported
-}
-
 static class ExportFile
 {
     public const string Format = "sunviworks-export";   // the same in every SunviWorks product, so a file made by one opens in another
-    public const int Version = 1, MaxMessage = 2000;
+    public const int Version = 1, MaxMessage = 2000, MinPasswordLength = 10;
 
     public static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web) { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    // For the sharing password, which protects a file that leaves this computer.
+    public static void CheckPassword(string password)
+    {
+        if ((password ?? "").Length < MinPasswordLength) throw new ArgumentException($"The sharing password needs at least {MinPasswordLength} characters.");
+    }
+
+    // The files an import changes, written as one (see AllOrNothing).
+    public static void Save(IReadOnlyList<KeyValuePair<string, string>> files)
+    {
+        try { AllOrNothing.Write(AllOrNothing.Import, files); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new DataFileProblemException($"The import could not be saved ({ex.Message}). Nothing was changed.", ex);
+        }
+    }
+
+    // The start of an export file: what it is, and the sender's message.
+    public static JsonObject Start(string kind, string message)
+    {
+        var file = new JsonObject { ["format"] = Format, ["content"] = kind, ["version"] = Version };
+        if (message != "") file["message"] = message;
+        return file;
+    }
+
+    // The text of a finished export file.
+    public static string Finish(JsonObject file)
+    {
+        var text = file.ToJsonString(Options);
+        CheckSize(text, "This export is");
+        return text;
+    }
+
+    // The encrypted part of a file that is being imported, opened. Without its password a dry run goes on and says that one is
+    // needed; anything else is refused.
+    public static (T? Secrets, bool NeedsPassword) OpenSecrets<T>(JsonNode? block, ImportRequest request) where T : class
+    {
+        if (block == null) return (null, false);
+        if (request.Passphrase != "") return (Unseal<T>(block, request.Passphrase), false);
+        if (!request.DryRun) throw new ArgumentException("This file holds secret values. Type its sharing password.");
+        return (null, true);
+    }
 
     public static string Message(string? sent)
     {

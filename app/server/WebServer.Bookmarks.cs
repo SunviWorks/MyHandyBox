@@ -56,9 +56,7 @@ partial class WebServer
             case "POST /api/bookmarks/import":
             {
                 var body = await ReadImportBodyAsync(request);
-                var choices = body.OptionalObject("decisions")?.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.ToString());
-                var plan = BookmarkShare.Import(bookmarks, body.Required("file").GetString() ?? "",
-                    new ImportRequest(body.OptionalString("passphrase") ?? "", body.Required("dryRun").GetBoolean(), choices));
+                var plan = BookmarkShare.Import(bookmarks, body.Required("file").GetString() ?? "", ReadImportRequest(body));
                 tags.Ensure(bookmarks.List().SelectMany(b => b.Tags));
                 await SendJsonAsync(response, plan);
                 break;

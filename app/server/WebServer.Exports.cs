@@ -15,4 +15,11 @@ partial class WebServer
         try { return JsonDocument.Parse(await ReadBytesAsync(request, limit, $"That file is too big ({AppSettings.MaxExportMegabytes} MB at most). The limit is in Settings.")).RootElement.Clone(); }
         catch (JsonException) { throw new ArgumentException(NotJson); }
     }
+
+    // What an import request holds besides the file, the same for every kind.
+    static ImportRequest ReadImportRequest(JsonElement body) =>
+        new(body.OptionalString("passphrase") ?? "", body.Required("dryRun").GetBoolean(),
+            body.OptionalObject("decisions")?.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.ToString()))
+        {
+        };
 }

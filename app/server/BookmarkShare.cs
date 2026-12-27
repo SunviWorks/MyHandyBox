@@ -8,8 +8,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-record ImportRequest(string Passphrase, bool DryRun, IReadOnlyDictionary<string, string>? Choices);
-
 static class BookmarkShare
 {
     const string Kind = "bookmarks";
@@ -44,7 +42,7 @@ static class BookmarkShare
     public static string Export(BookmarkStore store, IReadOnlyCollection<string> ids, IReadOnlyCollection<string> secretKeys, string passphrase, string? message)
     {
         var note = ExportFile.Message(message);
-        if (secretKeys.Count > 0) ShareFile.CheckPassphrase(passphrase);
+        if (secretKeys.Count > 0) ExportFile.CheckPassword(passphrase);
         var chosen = secretKeys.Count > 0 ? store.Open(ids) : store.List().Where(b => ids.Contains(b.Id)).ToList();
         if (chosen.Count == 0) throw new ArgumentException("Choose at least one bookmark.");
 
@@ -60,15 +58,12 @@ static class BookmarkShare
             }).ToList(),
         }).ToList();
 
-        var file = new JsonObject { ["format"] = ExportFile.Format, ["content"] = Kind, ["version"] = ExportFile.Version };
-        if (note != "") file["message"] = note;
+        var file = ExportFile.Start(Kind, note);
         var written = JsonSerializer.SerializeToNode(readable, ExportFile.Options)!;
         file["bookmarks"] = written;
         if (secrets.Count > 0)
             file["secrets"] = JsonSerializer.SerializeToNode(ExportFile.Seal(new Secrets(Digest(note, written), secrets), passphrase), ExportFile.Options);
-        var text = file.ToJsonString(ExportFile.Options);
-        ExportFile.CheckSize(text, "This export is");
-        return text;
+        return ExportFile.Finish(file);
     }
 
     // The texts of one opened secret field that may leave this computer; null when there is nothing.
@@ -78,7 +73,6 @@ static class BookmarkShare
         var any = secret.Value != "";
         return any ? secret : null;
     }
-
 
     // Of the list as it stands in the file, not of what is read from it: a product that knows fewer fields than the one that made
     // the file (or more) must come to the same fingerprint.
@@ -90,27 +84,17 @@ static class BookmarkShare
         var message = ExportFile.Message(ExportFile.Text(root["message"]));
         var readable = Bookmarks(root["bookmarks"]);
 
-        var secrets = new SortedDictionary<string, SecretText>(StringComparer.Ordinal);
-        var needsPassword = false;
-        var changed = false;
-        if (root["secrets"] is { } block)
-        {
-            if (request.Passphrase == "")
-            {
-                if (!request.DryRun) throw new ArgumentException("This file holds secret values. Type its sharing password.");
-                needsPassword = true;
-            }
-            else
-            {
-                var opened = ExportFile.Unseal<Secrets>(block, request.Passphrase);
-                changed = opened.Digest != Digest(message, root["bookmarks"]);
-                secrets = opened.Values ?? secrets;
-            }
-        }
+        var (opened, needsPassword) = ExportFile.OpenSecrets<Secrets>(root["secrets"], request);
+        var changed = opened != null && opened.Digest != Digest(message, root["bookmarks"]);
+        var secrets = opened?.Values ?? new();
 
         var incoming = readable.Select(b => Incoming(b, secrets.GetValueOrDefault)).ToList();
-        return store.Import(incoming, request.Choices, request.DryRun) with { Message = message, NeedsPassword = needsPassword, ChangedFile = changed };
+        var also = new List<KeyValuePair<string, string>>();       // what else is written with the bookmarks
+        Func<string, string>? placeName = null;
+        var plan = store.Import(incoming, request.Choices, request.DryRun, also, placeName) with { Message = message, NeedsPassword = needsPassword, ChangedFile = changed };
+        return plan;
     }
+
 
     // The entries that are bookmarks (a name and at least one value), with nothing left null.
     static List<FileBookmark> Bookmarks(JsonNode? list)

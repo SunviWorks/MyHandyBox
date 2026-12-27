@@ -47,6 +47,7 @@ class Vault
         now = clock ?? (() => DateTime.UtcNow);
         expiry = new Timer(_ => ExpireIfIdle(), null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
         PassphraseChange.Recover();                          // a change that was cut off is undone before anything is read
+        AllOrNothing.Recover(AllOrNothing.Import);           // and an import that was cut off
         file = DataFile.ReadJson<VaultFile>(Paths.VaultFile);
     }
 

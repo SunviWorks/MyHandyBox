@@ -48,7 +48,7 @@ On Home, **Pinned** is one list, the most recently changed first.
 ## Handy to know while working
 
 - **Notes:** one Enter is a new line in Preview. The title and toolbar stay at the top of a long note, **Pin** and **Copy** at the bottom.
-- **Bookmarks:** **Export** saves the ticked bookmarks, or all that are shown when none is ticked, as a file you can give to someone; secret values are left out unless you include them (they are then protected by a sharing password). **Import** shows what would change before it does anything, and how many values come in empty (for example a password that was not sent). **Delete** removes the ticked ones together, with one **Undo**; **Select** does the same for notes and to-dos.
+- **Bookmarks:** **Export** saves the ticked bookmarks, or all that are shown when none is ticked, as a file you can give to someone; secret values are left out unless you include them (they are then protected by a sharing password). **Import** shows what would change before it does anything: new bookmarks have a tick each, so you can leave some out; for one that differs from yours you see what differs (a secret's text is never shown) and keep yours, take theirs or add it as a copy; and it says how many values come in empty (for example a password that was not sent). **Delete** removes the ticked ones together, with one **Undo**; **Select** does the same for notes and to-dos.
 - **Data folder:** when you type another one, you are told whether it holds your data or is new and empty.
 - The browser tab shows how many reminders are due.
 - **☰ > About** shows which folder is running, in amber when it is under Downloads.

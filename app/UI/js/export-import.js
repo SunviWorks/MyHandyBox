@@ -3,7 +3,8 @@
 //
 // The two dialogs every export and import uses, so they look and read the same everywhere:
 //   askExport  - which secret values go along (none unless ticked), their sharing password, and a message for the other person.
-//   runImport  - the sender's message and the password, then one summary with safe choices already made, then the import.
+//   runImport  - the sender's message and the password, then one summary with safe choices already made (each new item
+//                ticked, each different one kept as it is), then the import.
 // It knows nothing about what is in a file: the page says what to list, and the server says what an import would do.
 
 const MAX_MESSAGE = 2000;
@@ -58,7 +59,7 @@ function secretChooser(secrets) {
   }
   const every = h('input', { type: 'checkbox', checked: true, 'aria-label': 'All secrets shown' });
   const count = h('span', { class: 'pick-count' });
-  const find = h('input', { type: 'search', autocomplete: 'off', placeholder: 'Find…', 'aria-label': 'Find a secret', title: 'Search the names of the bookmarks and of their secrets' });
+  const find = h('input', { type: 'search', autocomplete: 'off', placeholder: 'Find…', 'aria-label': 'Find a secret', title: 'Search the names of the secrets and of what they belong to' });
   const none = h('p', { class: 'muted small', hidden: true }, 'Nothing matches.');
   const warning = h('p', { class: 'warn-text', hidden: true });
   const chosen = () => rows.filter(r => r.box.checked).map(r => r.box.value);
@@ -159,61 +160,136 @@ async function openImportFile(title, send, first) {
   } finally { dialog.remove(); }
 }
 
-const CHOICES = {
-  changed: [['keep', 'Keep mine'], ['update', 'Update mine'], ['copy', 'Add as a copy']],
-  name: [['copy', 'Add as a copy'], ['update', 'Replace mine'], ['keep', 'Keep mine']],
-};
+const CHOICES = { keep: 'Keep mine', fill: 'Fill my empty values', update: 'Update mine', copy: 'Add as a copy' };
 
-// What the import would do, with a choice for each item that differs. Returns { choices }, or null when cancelled.
-async function confirmImport(noun, plan, emptyNote) {
-  const selects = plan.conflicts.map(c => {
-    const select = h('select', {}, CHOICES[c.reason].map(([value, text]) => h('option', { value }, text)));
-    select.value = c.choice;
-    select.setAttribute('aria-label', `What to do with ${c.name}`);
-    return select;
+// The server says which choices do something for an item. A name that is taken by something else: the copy comes first, and
+// "update" puts theirs in the place of mine.
+function optionsOf({ reason, options }) {
+  const replaces = reason === 'name' && options.includes('copy');
+  return (replaces ? ['copy', 'update', 'keep'] : options).map(value => [value, replaces && value === 'update' ? 'Replace mine' : CHOICES[value]]);
+}
+
+const shortened = text => (text.length > 80 ? `${text.slice(0, 80)}…` : text);
+
+// One thing that would change: where, mine and theirs. A secret value is never shown. removed: the field goes.
+// place: what the line is about, where `where` says more than that; `leftOut` holds the places whose values will not arrive.
+function changeLine({ where, before, after, usesDefault, removed, place }, leftOut) {
+  const mine = usesDefault ? 'your default value' : before === null ? '' : shortened(before) || 'not set';
+  const theirs = removed ? 'removed' : after === null ? 'a new secret value' : shortened(after) || 'not set';
+  return h('div', { class: 'differ-line' }, h('b', {}, `${where}: `), mine ? `${mine} → ${theirs}` : theirs, leftOut.has(place ?? where) ? ' (left out)' : '');
+}
+
+// What the import would do, built from parts: each shows one thing the person decides, redraws itself (draw) and says what it
+// adds to the answer. A part that the plan has nothing for shows nothing.
+
+// The new ones: a tick for each, all ticked. A list box like the one for secrets.
+function newItemsPart(items) {
+  const rows = items.map(item => ({ item, box: h('input', { type: 'checkbox', name: 'new-item', value: item.id, checked: true }) }));
+  const every = h('input', { type: 'checkbox', 'aria-label': 'All the new ones' });
+  const count = h('span', { class: 'pick-count' });
+  every.addEventListener('change', () => { for (const row of rows) row.box.checked = every.checked; });
+  const ticked = () => rows.filter(row => row.box.checked);
+  return {
+    length: rows.length,
+    content: rows.length ? [
+      h('p', {}, `${rows.length} ${rows.length === 1 ? 'is' : 'are'} new:`),
+      h('div', { class: 'pick-list new' },
+        rows.length > 1 ? h('div', { class: 'pick-head' }, h('label', {}, every, 'All of them: ', count)) : null,
+        h('div', { class: 'pick-scroll' }, rows.map(row => h('label', { class: 'pick-row pick-item' }, row.box, h('span', {}, row.item.name))))),
+    ] : [],
+    taken: () => ticked().length,
+    // what the left-out ones would have brought (their secrets, their empty values)
+    without: key => rows.filter(row => !row.box.checked).reduce((sum, row) => sum + row.item[key], 0),
+    draw() {
+      showSome(every, rows.map(row => row.box));
+      count.textContent = `${ticked().length} of ${rows.length}`;
+    },
+    decisions: () => rows.filter(row => !row.box.checked).map(row => [row.item.id, 'skip']),
+  };
+}
+
+// The ones that differ: a choice for each, what it would change, and one box that sets them all. leftOut: the places
+// whose values the person decided not to take; such a change says so.
+function differingPart(conflicts, leftOut) {
+  const rows = conflicts.map(conflict => {
+    const select = h('select', {}, optionsOf(conflict).map(([value, text]) => h('option', { value }, text)));
+    select.value = conflict.choice;
+    select.setAttribute('aria-label', `What to do with ${conflict.name}`);
+    return { conflict, select, changes: h('div', { class: 'differ-lines' }) };
   });
-  const heading = h('p', {});
-  // many that differ: one box sets them all, and each can still be changed by itself
-  const every = h('select', {}, h('option', { value: '' }, 'Choose for each'), CHOICES.changed.map(([value, text]) => h('option', { value }, text)));
+  const offered = Object.keys(CHOICES).filter(value => conflicts.some(c => c.options.includes(value)));
+  const every = h('select', {}, h('option', { value: '' }, 'Choose for each'), offered.map(value => h('option', { value }, CHOICES[value])));
   every.setAttribute('aria-label', 'What to do with all of them');
-  every.addEventListener('change', () => { if (every.value) for (const select of selects) select.value = every.value; });
+  // a box that scrolls by itself: forty that differ leave the dialog its size
+  const list = h('div', { class: 'pick-list differ' },
+    rows.length > 1 ? h('div', { class: 'pick-head' }, h('label', { class: 'transfer-row' }, h('span', {}, 'All of them'), every)) : null,
+    h('div', { class: 'pick-scroll' }, rows.flatMap(row => [h('label', { class: 'transfer-row' }, h('span', {}, row.conflict.name), row.select), row.changes])));
+  list.addEventListener('change', event => {
+    if (event.target !== every) { every.value = ''; return; }          // one chosen by hand: no longer one choice for all
+    for (const { select } of rows) if ([...select.options].some(o => o.value === every.value)) select.value = every.value;
+  });
+  return {
+    length: rows.length,
+    content: rows.length ? [h('p', {}, `${rows.length} ${rows.length === 1 ? 'differs' : 'differ'} from yours:`), list] : [],
+    taken: () => rows.filter(row => row.select.value !== 'keep').length,
+    // what the chosen action changes; while mine is kept, what differs
+    draw() {
+      for (const { conflict, select, changes } of rows) {
+        const lines = conflict.changes?.[select.value] ?? conflict.changes?.update ?? [];
+        changes.classList.toggle('kept', select.value === 'keep');
+        changes.replaceChildren(...lines.map(change => changeLine(change, leftOut)));
+      }
+    },
+    decisions: () => rows.map(row => [row.conflict.id, row.select.value]),
+  };
+}
+
+
+// The dialog: what would happen, then the parts. Returns { decisions, ... }, or null when cancelled.
+async function confirmImport({ noun, title, plan, emptyNote }) {
+  const leftOut = new Set();        // the places whose values the person decided not to take
+  const fresh = newItemsPart(plan.newItems ?? []), differing = differingPart(plan.conflicts, leftOut);
+  const more = [];                  // what a feature adds: { content, answer }
+  const heading = h('p', {});
+  const lines = [1, 2, 3].map(() => h('p', { class: 'muted small' }));
   const ok = h('button', { class: 'btn primary', value: 'ok' }, 'Import');
   const show = () => {
-    const count = plan.added + selects.filter(s => s.value !== 'keep').length;
+    fresh.draw();
+    differing.draw();
+    const count = fresh.taken() + differing.taken();
+    const secrets = plan.secrets - fresh.without('secrets');          // what a left-out one would have brought is not counted
+    [secrets ? `With ${plural(secrets, 'secret value')}, saved under your master password.` : '',
+      plan.same ? `${plan.same} already here and kept as ${plan.same === 1 ? 'it is' : 'they are'}.` : '',
+      emptyNote(plan.empty - fresh.without('empty')),
+    ].forEach((text, i) => { lines[i].textContent = text; lines[i].hidden = !text; });
     heading.textContent = count ? `Import ${plural(count, noun)}?` : 'Nothing new to import with these choices.';
     ok.disabled = count === 0;
   };
-  const lines = [
-    plan.secrets ? `With ${plural(plan.secrets, 'secret value')}, saved under your master password.` : '',
-    plan.same ? `${plan.same} already here and kept as ${plan.same === 1 ? 'it is' : 'they are'}.` : '',
-    emptyNote(plan.empty),
-  ].filter(Boolean);
-  const dialog = transferDialog(`Import ${noun}s`,
+  const dialog = transferDialog(title,
     heading,
     plan.changedFile ? h('p', { class: 'notice' }, 'This file was changed after it was exported. Check it before you continue.') : null,
-    lines.map(line => h('p', { class: 'muted small' }, line)),
-    selects.length ? h('p', {}, `${selects.length} ${selects.length === 1 ? 'differs' : 'differ'} from yours:`) : null,
-    // a box that scrolls by itself, like the list of secrets: forty that differ leave the dialog its size
-    selects.length ? h('div', { class: 'pick-list differ' },
-      selects.length > 1 ? h('div', { class: 'pick-head' }, h('label', { class: 'transfer-row' }, h('b', {}, 'All of them'), every)) : null,
-      h('div', { class: 'pick-scroll' }, plan.conflicts.map((c, i) => h('label', { class: 'transfer-row' }, h('span', {}, c.name), selects[i])))) : null,
+    lines,
+    more.flatMap(part => part.content),
+    fresh.content,
+    differing.content,
     transferButtons(ok));
   dialog.classList.add('yes-no-dialog');
-  dialog.addEventListener('change', event => { if (event.target !== every) every.value = ''; show(); });
+  dialog.addEventListener('change', show);              // after the part the change was in has done its own
   show();
   try {
     if ((await openDialog(dialog)) !== 'ok') return null;
-    return { decisions: Object.fromEntries(plan.conflicts.map((c, i) => [c.id, selects[i].value])) };
+    const decisions = Object.fromEntries([...differing.decisions(), ...fresh.decisions()]);
+    return Object.assign({ decisions }, ...more.map(part => part.answer()));
   } finally { dialog.remove(); }
 }
 
 // Imports one export file. send(extra) posts the file with { dryRun, passphrase?, decisions? } and returns the
 // server's plan. Resolves to the plan that was carried out, or null when nothing was done.
-async function runImport({ noun, send, emptyNote = () => '' }) {
+async function runImport({ noun, title = `Import ${noun}s`, send, emptyNote = () => '' }) {
   const first = await withUnlock(() => send({ dryRun: true }));
   let opened = { plan: first, passphrase: '' };
   if (first.message || first.needsPassword) {
-    opened = await openImportFile(`Import ${noun}s`, send, first);
+    opened = await openImportFile(title, send, first);
     if (!opened) return null;
   }
   const { plan, passphrase } = opened;
@@ -221,7 +297,7 @@ async function runImport({ noun, send, emptyNote = () => '' }) {
     showToast('Nothing to import: what is in this file is already here.');
     return null;
   }
-  const answer = await confirmImport(noun, plan, emptyNote);
+  const answer = await confirmImport({ noun, title, plan, emptyNote });
   if (!answer) return null;
-  return withUnlock(() => send({ dryRun: false, passphrase, decisions: answer.decisions }));
+  return withUnlock(() => send({ dryRun: false, passphrase, ...answer }));
 }
