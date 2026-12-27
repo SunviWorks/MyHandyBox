@@ -328,6 +328,8 @@ class BookmarkStore(Vault vault)
             if (!string.IsNullOrEmpty(input.Id) && existing == null) throw new KeyNotFoundException("Bookmark not found.");
 
             var bookmark = Clean(input, existing ?? all.FirstOrDefault(b => b.Id == input.CopyFrom));
+            // browsers give different pages one title: a new one out of a file is numbered, never refused and lost
+            if (existing == null && input.Imported) bookmark.Name = FreeName(bookmark.Name, all);
             var renamed = existing == null || !SameName(existing.Name, bookmark.Name);       // an old pair of twins can still be edited
             if (renamed && all.FirstOrDefault(b => b != existing && SameName(b.Name, bookmark.Name)) is { } twin)
                 throw new ArgumentException($"Another bookmark is already called '{bookmark.Name}'{(twin.Name == bookmark.Name ? "" : $" (written '{twin.Name}')")}. Choose another name.");

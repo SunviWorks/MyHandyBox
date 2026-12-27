@@ -14,6 +14,13 @@ using System.Text.Json.Nodes;
 
 sealed record SealedSecrets(string Kdf, int Iterations, string Salt, string Data);
 
+// What one import is going to write, gathered from each part of it and saved as one (see AllOrNothing).
+sealed class ImportBatch
+{
+    public List<KeyValuePair<string, string>> Files { get; } = new();
+    public List<(string From, string To)> Moves { get; } = new();
+}
+
 static class ExportFile
 {
     public const string Format = "sunviworks-export";   // the same in every SunviWorks product, so a file made by one opens in another
@@ -28,9 +35,9 @@ static class ExportFile
     }
 
     // The files an import changes, written as one (see AllOrNothing).
-    public static void Save(IReadOnlyList<KeyValuePair<string, string>> files)
+    public static void Save(IReadOnlyList<KeyValuePair<string, string>> files, IReadOnlyList<(string From, string To)>? moves = null)
     {
-        try { AllOrNothing.Write(AllOrNothing.Import, files); }
+        try { AllOrNothing.Write(AllOrNothing.Import, files, moves); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             throw new DataFileProblemException($"The import could not be saved ({ex.Message}). Nothing was changed.", ex);
@@ -71,9 +78,10 @@ static class ExportFile
     }
 
     // `what` begins the sentence: "This export is" or "This file is".
-    public static void CheckSize(string text, string what)
+    public static void CheckSize(string text, string what) => CheckSize(Encoding.UTF8.GetByteCount(text), what);
+
+    public static void CheckSize(long bytes, string what)
     {
-        long bytes = Encoding.UTF8.GetByteCount(text);
         if (bytes <= AppSettings.MaxExportBytes) return;
         throw new ArgumentException($"{what} {Math.Ceiling(bytes / 104857.6) / 10} MB; the limit is {AppSettings.MaxExportMegabytes} MB. Raise it in Settings, or choose fewer items.");
     }

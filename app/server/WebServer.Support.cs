@@ -10,6 +10,7 @@ partial class WebServer
 {
     string pageLogMinute = "";
     int pageLogCount;
+    internal Func<DateTime> Clock = () => DateTime.Now;          // the tests set the minute
 
     async Task<bool> RouteSupportAsync(HttpListenerRequest request, HttpListenerResponse response, string route)
     {
@@ -25,7 +26,8 @@ partial class WebServer
                 var body = await ReadBodyAsync(request);
                 var page = (body.OptionalString("page") ?? "").Trim();
                 var message = (body.OptionalString("message") ?? "").Trim();
-                if (pageLogMinute != DateTime.Now.ToString("HH:mm")) { pageLogMinute = DateTime.Now.ToString("HH:mm"); pageLogCount = 0; }
+                var minute = Clock().ToString("HH:mm");
+                if (pageLogMinute != minute) { pageLogMinute = minute; pageLogCount = 0; }
                 if (++pageLogCount <= 30)
                     Console.WriteLine($"  [page {(page.Length > 80 ? page[..80] : page)}] {(message.Length > 500 ? message[..500] : message)}");
                 await SendJsonAsync(response, new { ok = true });

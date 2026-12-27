@@ -5,6 +5,7 @@
 //   askExport  - which secret values go along (none unless ticked), their sharing password, and a message for the other person.
 //   runImport  - the sender's message and the password, then one summary with safe choices already made (each new item
 //                ticked, each different one kept as it is), then the import.
+//   runStepImport - the same for a file that holds several kinds: a screen for each, one to check, and only then the import.
 // It knows nothing about what is in a file: the page says what to list, and the server says what an import would do.
 
 const MAX_MESSAGE = 2000;
@@ -22,6 +23,11 @@ function transferDialog(title, ...content) {
   dialog.classList.add('transfer-dialog');
   dialog.dataset.noGuard = '1';
   dialog.setAttribute('aria-label', title);
+  // Enter on a box or a tick presses the main button, and does nothing while that one is off: the browser would otherwise
+  // press Cancel in its place.
+  dialog.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && event.target.tagName === 'INPUT' && dialog.querySelector('button.primary:disabled')) event.preventDefault();
+  });
   document.body.append(dialog);
   return dialog;
 }
@@ -97,9 +103,10 @@ function secretChooser(secrets) {
   return { element: [element, warning], chosen };
 }
 
-// secrets: [{ key, group, label, note }] - what could go along. notes: lines said at the foot.
-// send({ secrets, passphrase, message }) returns { file }; it is downloaded as fileName.
-async function askExport({ title, secrets = [], notes = [], send, fileName }) {
+// secrets: [{ key, group, label, note }] - what could go along. notes: lines said at the foot. warning: what the sender
+// should think about first.
+// send({ secrets, passphrase, message }) returns { file }, a text or a Blob; it is downloaded as fileName.
+async function askExport({ title, secrets = [], notes = [], warning = '', send, fileName }) {
   const include = h('input', { type: 'checkbox', name: 'include-secrets' });
   const chooser = secretChooser(secrets);
   const pass = h('input', { type: 'password', autocomplete: 'off' }), again = h('input', { type: 'password', autocomplete: 'off' });
@@ -113,6 +120,7 @@ async function askExport({ title, secrets = [], notes = [], send, fileName }) {
     secrets.length ? h('label', { class: 'check' }, include, `Include secret values (${secrets.length})`) : null,
     secrets.length ? secretPart : null,
     h('label', {}, 'Message for the person importing (optional)', message),
+    warning ? h('p', { class: 'notice' }, warning) : null,
     notes.map(line => h('p', { class: 'muted small' }, line)),
     error, transferButtons(h('button', { class: 'btn primary', value: 'ok' }, 'Export')));
   dialog.classList.add('wide');
@@ -125,7 +133,7 @@ async function askExport({ title, secrets = [], notes = [], send, fileName }) {
       try {
         const body = { secrets: chosen, passphrase: chosen.length ? pass.value : '', message: message.value };
         const { file } = await withUnlock(() => send(body));
-        return downloadText(file, fileName);
+        return file instanceof Blob ? downloadBlob(file, fileName) : downloadText(file, fileName);
       } catch (failure) {
         // the password question was cancelled: back to this pop-up, with everything as it was
         error.textContent = failure.code === 'cancelled' ? '' : failure.message;
@@ -182,29 +190,36 @@ function changeLine({ where, before, after, usesDefault, removed, place }, leftO
 // What the import would do, built from parts: each shows one thing the person decides, redraws itself (draw) and says what it
 // adds to the answer. A part that the plan has nothing for shows nothing.
 
-// The new ones: a tick for each, all ticked. A list box like the one for secrets.
-function newItemsPart(items) {
-  const rows = items.map(item => ({ item, box: h('input', { type: 'checkbox', name: 'new-item', value: item.id, checked: true }) }));
-  const every = h('input', { type: 'checkbox', 'aria-label': 'All the new ones' });
+// A list box with a tick for each row, all ticked, and, when there are several, one box for all of them with a count. It
+// scrolls by itself, like the one for secrets. rows: [{ value, text }]. note(box): what to say after a row, redrawn with it.
+function tickList({ kind, name, allLabel, rows: given, note = () => '' }) {
+  const rows = given.map(row => ({ ...row, box: h('input', { type: 'checkbox', name, value: row.value, checked: true }), said: h('span', { class: 'muted' }) }));
+  const every = h('input', { type: 'checkbox', 'aria-label': allLabel });
   const count = h('span', { class: 'pick-count' });
   every.addEventListener('change', () => { for (const row of rows) row.box.checked = every.checked; });
-  const ticked = () => rows.filter(row => row.box.checked);
+  const element = h('div', { class: `pick-list ${kind}` },
+    rows.length > 1 ? h('div', { class: 'pick-head' }, h('label', {}, every, 'All of them: ', count)) : null,
+    h('div', { class: 'pick-scroll' }, rows.map(row => h('label', { class: 'pick-row pick-item' }, row.box, h('span', {}, row.text), row.said))));
+  const draw = () => {
+    showSome(every, rows.map(row => row.box));
+    count.textContent = `${rows.filter(row => row.box.checked).length} of ${rows.length}`;
+    for (const row of rows) row.said.textContent = note(row.box);
+  };
+  return { rows, element, draw };
+}
+
+// The new ones: a tick for each, all ticked.
+function newItemsPart(items) {
+  const list = tickList({ kind: 'new', name: 'new-item', allLabel: 'All the new ones', rows: items.map(item => ({ value: item.id, text: item.name, item })) });
+  const { rows } = list;
   return {
     length: rows.length,
-    content: rows.length ? [
-      h('p', {}, `${rows.length} ${rows.length === 1 ? 'is' : 'are'} new:`),
-      h('div', { class: 'pick-list new' },
-        rows.length > 1 ? h('div', { class: 'pick-head' }, h('label', {}, every, 'All of them: ', count)) : null,
-        h('div', { class: 'pick-scroll' }, rows.map(row => h('label', { class: 'pick-row pick-item' }, row.box, h('span', {}, row.item.name))))),
-    ] : [],
-    taken: () => ticked().length,
+    content: rows.length ? [h('p', {}, `${rows.length} ${rows.length === 1 ? 'is' : 'are'} new:`), list.element] : [],
+    taken: () => rows.filter(row => row.box.checked).length,
     // what the left-out ones would have brought (their secrets, their empty values)
     without: key => rows.filter(row => !row.box.checked).reduce((sum, row) => sum + row.item[key], 0),
-    draw() {
-      showSome(every, rows.map(row => row.box));
-      count.textContent = `${ticked().length} of ${rows.length}`;
-    },
-    decisions: () => rows.filter(row => !row.box.checked).map(row => [row.item.id, 'skip']),
+    draw: list.draw,
+    decisions: () => rows.filter(row => !row.box.checked).map(row => [row.value, 'skip']),
   };
 }
 
@@ -281,6 +296,80 @@ async function confirmImport({ noun, title, plan, emptyNote }) {
     const decisions = Object.fromEntries([...differing.decisions(), ...fresh.decisions()]);
     return Object.assign({ decisions }, ...more.map(part => part.answer()));
   } finally { dialog.remove(); }
+}
+
+// The screens of a stepped import, in one dialog: Back and Next move between them (a screen keeps what was chosen on it),
+// and the last one says what will happen. Returns what the person chose, or null when cancelled.
+// steps: [{ name, content, draw(), answer() }]. review(answers) resolves to { heading, lines, warnings, count } for them.
+async function walkSteps(title, steps, review) {
+  const stepLine = h('p', { class: 'step-line muted small', 'aria-live': 'polite' });
+  const pages = steps.map(step => h('div', { class: 'transfer step' }, step.content));
+  const last = h('div', { class: 'transfer step' });
+  const screens = [...pages, last], names = [...steps.map(step => step.name), 'Check and import'];
+  const error = h('div', { class: 'error-text', role: 'alert' });
+  const back = h('button', { class: 'btn', type: 'button' }, 'Back'), next = h('button', { class: 'btn primary', type: 'button' }, 'Next');
+  const ok = h('button', { class: 'btn primary', value: 'ok' }, 'Import');
+  const dialog = transferDialog(title, stepLine, screens, error, transferButtons(next, ok, back));      // a row drawn from the right: Cancel, Back, Next
+  dialog.classList.add('yes-no-dialog', 'step-dialog');
+  let at = 0;
+  const answers = () => Object.assign({}, ...steps.map(step => step.answer()));
+  const show = () => {
+    stepLine.textContent = `Step ${at + 1} of ${screens.length}: ${names[at]}`;
+    screens.forEach((screen, i) => { screen.hidden = i !== at; });
+    back.hidden = at === 0;
+    next.hidden = at === screens.length - 1;
+    ok.hidden = at !== screens.length - 1;
+  };
+  const go = async to => {
+    error.textContent = '';
+    if (to === screens.length - 1) {
+      next.disabled = back.disabled = true;                        // one question to the server at a time
+      try {
+        const { heading, lines, warnings, count } = await review(answers());
+        last.replaceChildren(h('p', {}, heading), ...warnings.map(text => h('p', { class: 'notice' }, text)), ...lines.map(text => h('p', { class: 'muted small' }, text)));
+        ok.disabled = count === 0;
+      } catch (failure) {
+        if (failure.code !== 'cancelled') error.textContent = failure.message;
+        return;
+      } finally { next.disabled = back.disabled = false; }
+    } else ok.disabled = true;                                     // Enter must not import from a screen before the last
+    at = to;
+    show();
+    (at === screens.length - 1 ? ok : next).focus();
+  };
+  back.addEventListener('click', () => go(at - 1));
+  next.addEventListener('click', () => go(at + 1));
+  dialog.addEventListener('change', () => { for (const step of steps) step.draw(); });
+  dialog.addEventListener('keydown', event => {                    // before the last screen the main button is Next
+    if (event.key === 'Enter' && event.target.tagName === 'INPUT' && !next.hidden) next.click();
+  });
+  for (const step of steps) step.draw();
+  ok.disabled = true;
+  show();
+  try {
+    return (await openDialog(dialog)) === 'ok' ? answers() : null;
+  } finally { dialog.remove(); }
+}
+
+// Imports a file that holds several kinds: one screen for each that has something to decide, then one to check; nothing is
+// saved until Import is pressed there. stepsFor(plan) gives the screens (one with no content is left out), check(plan, answers)
+// says what the last one shows for a dry run with those answers. Resolves to the plan carried out, or null.
+async function runStepImport({ title, send, stepsFor, check }) {
+  const first = await withUnlock(() => send({ dryRun: true }));
+  let opened = { plan: first, passphrase: '' };
+  if (first.message || first.needsPassword) {
+    opened = await openImportFile(title, send, first);
+    if (!opened) return null;
+  }
+  const { plan, passphrase } = opened;
+  const steps = stepsFor(plan).filter(step => step.content.flat().length);
+  if (!steps.length) {
+    showToast('Nothing to import: what is in this file is already here.');
+    return null;
+  }
+  const ask = (dryRun, answers) => withUnlock(() => send({ dryRun, passphrase, ...answers }));
+  const answers = await walkSteps(title, steps, async chosen => check(await ask(true, chosen), chosen));
+  return answers ? ask(false, answers) : null;
 }
 
 // Imports one export file. send(extra) posts the file with { dryRun, passphrase?, decisions? } and returns the

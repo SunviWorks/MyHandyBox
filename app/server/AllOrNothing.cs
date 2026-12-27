@@ -3,8 +3,9 @@
 //
 // Writes several files of the data folder as one: all of them, or none. The originals are copied to a folder of their own with a
 // list of them (the list is written last: without it nothing has been touched); then the files are written; then the list is
-// removed and the copies with it. A failure, or a start that finds the list, puts the originals back and removes the files that
-// were not there before. Used by a change of the master password (PassphraseChange) and by an import.
+// removed and the copies with it. Whole folders can be moved in the same step (an import swaps a folder for a new one);
+// their moves are listed too. A failure, or a start that finds the list, moves the folders back, puts the originals back and
+// removes the files that were not there before. Used by a change of the master password (PassphraseChange) and by an import.
 
 using System.Text.Json;
 
@@ -17,12 +18,15 @@ static class AllOrNothing
     public static readonly Journal Import = new("_import", "An import");
 
     const char Made = '+';          // in the list, before a file that was not there: putting back means removing it
+    public const string Waiting = ".import-";      // a folder named like this was only waiting to be moved in: undone, it is removed
+
+    static string MovesOf(Journal journal) => Path.Combine(FolderOf(journal), "moves.json");
 
     public static string FolderOf(Journal journal) => Path.Combine(Paths.DataDir, journal.Folder);
     static string ListOf(Journal journal) => Path.Combine(FolderOf(journal), "manifest.json");
 
-    // The order of `files` is the order of writing.
-    public static void Write(Journal journal, IReadOnlyList<KeyValuePair<string, string>> files)
+    // The order of `moves` and then of `files` is the order of writing.
+    public static void Write(Journal journal, IReadOnlyList<KeyValuePair<string, string>> files, IReadOnlyList<(string From, string To)>? moves = null)
     {
         Recover(journal);
         var folder = FolderOf(journal);
@@ -36,7 +40,15 @@ static class AllOrNothing
                 if (there) File.Copy(files[i].Key, Path.Combine(folder, $"{i}.bak"));
                 names.Add((there ? "" : Made.ToString()) + Path.GetRelativePath(Paths.DataDir, files[i].Key));
             }
+            if (moves is { Count: > 0 })
+                DataFile.WriteAllText(MovesOf(journal), JsonSerializer.Serialize(
+                    moves.Select(m => new[] { Path.GetRelativePath(Paths.DataDir, m.From), Path.GetRelativePath(Paths.DataDir, m.To) }), Json.Pretty));
             DataFile.WriteAllText(ListOf(journal), JsonSerializer.Serialize(names, Json.Pretty));
+            foreach (var (from, to) in moves ?? [])
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                DataFile.MoveFolder(from, to);
+            }
             foreach (var (path, text) in files)
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -61,6 +73,7 @@ static class AllOrNothing
         {
             try
             {
+                MoveBack(journal);
                 var names = DataFile.ReadJson<List<string>>(ListOf(journal)) ?? [];
                 for (var i = 0; i < names.Count; i++)
                 {
@@ -78,5 +91,19 @@ static class AllOrNothing
             }
         }
         DataFile.TryDeleteFolder(folder);
+    }
+
+    // The moves that were made, undone, the last first.
+    static void MoveBack(Journal journal)
+    {
+        if (!File.Exists(MovesOf(journal))) return;
+        var moves = DataFile.ReadJson<List<string[]>>(MovesOf(journal)) ?? [];
+        foreach (var move in Enumerable.Reverse(moves))
+        {
+            var (from, to) = (Path.Combine(Paths.DataDir, move[0]), Path.Combine(Paths.DataDir, move[1]));
+            if (Directory.Exists(to) && !Directory.Exists(from)) DataFile.MoveFolder(to, from);
+        }
+        foreach (var move in moves.Where(m => Path.GetFileName(m[0]).StartsWith(Waiting, StringComparison.Ordinal)))
+            DataFile.TryDeleteFolder(Path.Combine(Paths.DataDir, move[0]));
     }
 }

@@ -117,7 +117,8 @@ function render({ inSteps = false } = {}) {
   $('count').textContent = bookmarks.length ? `${matches.length} of ${bookmarks.length}` : '';
   if (bookmarks.length === 0) {
     $('list').replaceChildren(h('div', { class: 'card empty' }, h('div', { class: 'icon' }, '🔖'),
-      h('h2', {}, 'No bookmarks yet'), h('p', {}, 'Click “New bookmark” to add your first one, or “Import” to bring in the bookmarks from your browser.')));
+      h('h2', {}, 'No bookmarks yet'), h('p', {}, 'Click “New bookmark” to add your first one, or bring in the ones you have in your browser.'),
+      h('button', { class: 'btn', type: 'button', onclick: showImportHelp }, drawnIcon('import'), ' Bring from your browser')));
     return;
   }
   $('list').className = view === 'table' ? 'bm-table' : view === 'grouped' ? 'bm-groups' : 'bm-grid';
@@ -436,7 +437,8 @@ function fromBrowserFile(html) {
   return { fresh: [...byAddress].filter(([key]) => !have.has(key)).map(([, b]) => b), total: byAddress.size, note: 'Folder names become tags.' };
 }
 
-// From Home's "Import bookmarks": a browser only opens its file chooser after a click, so this says what to choose and offers it.
+// From Home's "Import bookmarks" and the empty page's button: says how to get the file out of the browser, then offers to choose it (a browser
+// only opens its file chooser after a click).
 function showImportHelp() {
   const dialog = h('dialog', {}, h('form', { method: 'dialog' },
     h('h3', {}, 'Import your browser bookmarks'),

@@ -47,6 +47,20 @@ static class DataFile
         }
     }
 
+    // Windows refuses to move a folder while anything holds a file in it. Often that lasts only a moment (another request reading
+    // it, a virus scanner, a build that is just ending), so it is tried again for a few seconds before the failure is passed on.
+    internal static void MoveFolder(string from, string to)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try { Directory.Move(from, to); return; }
+            catch (Exception ex) when (attempt < 12 && ex is IOException or UnauthorizedAccessException && Directory.Exists(from) && !Directory.Exists(to))
+            {
+                Thread.Sleep(250);
+            }
+        }
+    }
+
     // Best-effort cleanup of a leftover temp folder / file. It never stops the work in progress, but it is never silent either:
     // the console names what could not be removed. Something already gone is fine.
     public static void TryDeleteFolder(string folder)

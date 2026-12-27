@@ -5,6 +5,7 @@
 // decided by, what the person chose for it, which are new, which differ, and the counts. A kind's own store says whether two
 // items are the same, and writes them; a new kind of export adds no bookkeeping of its own.
 
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 record ImportRequest(string Passphrase, bool DryRun, IReadOnlyDictionary<string, string>? Choices)
@@ -38,6 +39,7 @@ sealed record ImportPlan(int Added, int Same, int Updated, int Copied, int Secre
     public List<NewItem> NewItems { get; init; } = new();
     public bool NeedsPassword { get; init; }          // the file holds secret values and no password was given yet
     public bool ChangedFile { get; init; }            // the readable part was edited after the file was exported
+    [JsonIgnore] public Dictionary<string, string> KnownAs { get; init; } = new();      // name in the file -> the name it has here
 }
 
 // The bookkeeping of one import. What the person decided comes in per key; "skip" leaves a new item out.
