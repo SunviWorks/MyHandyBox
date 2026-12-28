@@ -104,6 +104,13 @@ OtherCopy.Remember(port);
 
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
 using var sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, c => { c.Cancel = true; stop.Cancel(); });
+// Windows, the console window is closed: what MyHandyBox started has hidden consoles of its own and would carry on. Windows ends this
+// process soon after the handler returns, so it waits until everything has been stopped. (On macOS and Linux a closing terminal
+// sends the signal to those programs as well, and start-hidden.sh relies on it staying ignored.)
+var stopped = new ManualResetEventSlim();
+using var windowClosed = OperatingSystem.IsWindows()
+    ? PosixSignalRegistration.Create(PosixSignal.SIGHUP, c => { c.Cancel = true; stop.Cancel(); stopped.Wait(TimeSpan.FromSeconds(4)); })
+    : null;
 
 Console.WriteLine();
 Console.WriteLine($"  {Product.Name} is running at {server.Url}  (port from {portSource})");
@@ -129,4 +136,5 @@ File.Delete(Paths.PidFile);
 File.Delete(Paths.RunFile);
 OtherCopy.Forget(port);
 Console.WriteLine($"{Product.Name} stopped.");
+stopped.Set();
 return exitCode;

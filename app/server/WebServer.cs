@@ -76,6 +76,7 @@ partial class WebServer
     public async Task RunAsync(CancellationToken stop)
     {
         var ticking = TickAsync(stop);
+        var answering = new System.Collections.Concurrent.ConcurrentDictionary<Task, bool>();      // the requests not yet answered
         while (!stop.IsCancellationRequested)
         {
             HttpListenerContext context;
@@ -83,8 +84,13 @@ partial class WebServer
             catch (OperationCanceledException) { break; }
             catch (HttpListenerException) { break; }
 
-            _ = Task.Run(() => HandleAsync(context));
+            var handled = Task.Run(() => HandleAsync(context));
+            answering[handled] = true;
+            _ = handled.ContinueWith(done => answering.TryRemove(done, out _), TaskScheduler.Default);
         }
+        // What is still running is ended first, and whoever waits for an answer (the result of a run) gets it before the door closes.
+        await Task.WhenAll(Features.All.Select(f => f.StoppingAsync(this)));
+        await Task.WhenAny(Task.WhenAll(answering.Keys), Task.Delay(TimeSpan.FromSeconds(5)));
         listener.Stop();
         await ticking;
     }

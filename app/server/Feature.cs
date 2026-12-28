@@ -85,6 +85,9 @@ abstract class Feature
     // Called every few seconds while the server runs, with its address: for something that happens by itself (a reminder).
     public virtual void Tick(AppServices services, string url) { }
 
+    // The program is about to stop (Quit, Ctrl+C, a closed window): end what is still running.
+    public virtual Task StoppingAsync(WebServer server) => Task.CompletedTask;
+
     // Why the program should not be restarted now (something is running), or null.
     public virtual string? BusyMessage(WebServer server) => null;
 
