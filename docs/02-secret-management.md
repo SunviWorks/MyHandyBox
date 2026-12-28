@@ -49,8 +49,8 @@ An encrypted value looks like this on disk: `enc:v1:<base64 of nonce | tag | scr
 ## 5. Sharing bookmarks with their secrets
 
 Your secrets are encrypted with **your** key, so they are useless to anyone else. To give someone some bookmarks with their passwords,
-tick them on the Bookmarks page, choose **Export**, tick **Include secret values** and pick which ones go. You type a **sharing password** (at least 10 characters; it is not
-your master password and is never stored). **Only the secret values are encrypted**: names, addresses, labels and your message stay readable in the file ([the layout](01-architecture.md)).
+tick them on the Bookmarks page, choose **Export** and tick **Include secret values** (off at first). **Choose what to send** then lists every value, so you can untick any that
+should stay with you. You type a **sharing password** (at least 10 characters; your master password is refused; it is never stored). **Only the secret values are encrypted**: names, addresses, labels and your message stay readable in the file ([the layout](01-architecture.md)).
 Without that tick the secret fields go empty, and the person importing is told how many values they have to type. Importing a file with secret values asks for the password and saves them under the receiver's own master password.
 A wrong password and a damaged file give the same message on purpose. Send the sharing password by another route than the file, and delete the file afterwards.
 

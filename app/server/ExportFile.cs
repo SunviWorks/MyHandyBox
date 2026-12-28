@@ -28,10 +28,14 @@ static class ExportFile
 
     public static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web) { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
+    // Whether the sender unticked one value of a field: "<field key>@<at>", where "@" alone is the default or only value.
+    public static bool Unticked(IReadOnlySet<string> without, string field, string at) => without.Contains($"{field}@{at}");
+
     // For the sharing password, which protects a file that leaves this computer.
-    public static void CheckPassword(string password)
+    public static void CheckPassword(string password, Vault vault)
     {
-        if ((password ?? "").Length < MinPasswordLength) throw new ArgumentException($"The sharing password needs at least {MinPasswordLength} characters.");
+        if ((password ?? "").Length < MinPasswordLength) throw new SharingPasswordException($"The sharing password needs at least {MinPasswordLength} characters.");
+        if (vault.IsMasterPassword(password!)) throw new SharingPasswordException("That is your master password. Use a different one for this file.");
     }
 
     // The files an import changes, written as one (see AllOrNothing).

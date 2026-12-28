@@ -207,16 +207,35 @@ function iconButton(icon, title, onclick, extraClass = '') {
 // the whole field (lock, remove) stays outside the box.
 const boxWithTools = (input, ...tools) => h('span', { class: 'box-tools' }, input, ...tools);
 
+// A secret an eye has put on screen hides itself again after a while, wherever it is shown.
+const SHOWN_FOR_MS = 30000;
+const shownSince = new Map();          // what an eye shows -> since when
+
 // The eye of a secret: open while the text is hidden, covered while it shows. The same everywhere.
 function setEye(button, shown) {
   button.classList.add('eye');
   button.textContent = shown ? '🙈' : '👁';
   aria(button, { pressed: Boolean(shown) });          // a caller may hand over the shown text itself
+  timeEye(button, Boolean(shown));
 }
 
-// Every eye is made here, so each one says from the start whether the value is shown.
-function eyeButton(title, onclick, { shown = false, extraClass = '' } = {}) {
+// Starts or stops the time of a shown secret. When it is up the eye is pressed for the person: the page's own code hides the
+// value, and nothing else hears that press (an open menu stays open). A page that draws a row again says what its eye shows,
+// so that the new button does not give the secret more time.
+function timeEye(button, shown) {
+  const what = button.shows ?? button;
+  clearTimeout(button.hiding);
+  if (!shown) { shownSince.delete(what); return; }
+  if (!shownSince.has(what)) shownSince.set(what, Date.now());
+  button.hiding = setTimeout(() => { if (button.isConnected) button.dispatchEvent(new MouseEvent('click')); },
+    Math.max(0, shownSince.get(what) + SHOWN_FOR_MS - Date.now()));
+}
+
+// Every eye is made here, so each one says from the start whether the value is shown. what: a name for the value, for an eye
+// on a row that is drawn again while the value is shown.
+function eyeButton(title, onclick, { shown = false, extraClass = '', what = null } = {}) {
   const button = iconButton('👁', title, onclick, extraClass);
+  button.shows = what;
   setEye(button, shown);
   return button;
 }
@@ -683,12 +702,13 @@ function showError(message, title = 'Something went wrong') {
 // Ask a yes / no question in the app's own dialog (instead of the browser's confirm()). Resolves true for the OK button,
 // false for Cancel, Esc or the close icon. The message is inserted as text; a blank line starts a new paragraph.
 // okLabel says what will happen ("Delete", "Discard"); danger paints it red for something that cannot be undone.
+// message: a text, or several parts (texts, and elements such as a shortList).
 function askYesNo(message, { title = 'Are you sure?', okLabel = 'OK', cancelLabel = 'Cancel', danger = false } = {}) {
   return new Promise(resolve => {
     const dialog = h('dialog', { class: 'yes-no-dialog', role: 'alertdialog', 'aria-label': title },
       h('form', { method: 'dialog' },
         h('h3', {}, title),
-        h('p', { class: 'message-text' }, String(message)),
+        [message].flat().map(part => (part instanceof Node ? part : h('p', { class: 'message-text' }, String(part)))),
         h('div', { class: 'buttons' },
           h('button', { class: danger ? 'btn danger' : 'btn primary', value: 'ok' }, okLabel),
           h('button', { class: 'btn', value: 'cancel' }, cancelLabel))));
@@ -727,6 +747,27 @@ function showToast(message, { actionLabel, onAction, ms = 8000 } = {}) {
   toast.setAttribute('role', 'status');
   document.body.append(toast);
   setTimeout(() => toast.remove(), ms);
+}
+
+// A list that can be of any length, in a pop-up, as one line: the first few, then "and 4 more", which opens all of them in a
+// box that scrolls by itself, so the pop-up keeps its size (after whole sentences the button says "Show 4 more", as "and"
+// would not follow a full stop). lead: what is said before them; join and end: what stands between them and after them. (How many fit: fittingNames in text-match.js.)
+function shortList(lead, items, { join = ', ', end = '', className = 'muted small' } = {}) {
+  const few = fittingNames(items);
+  const line = h('p', { class: className });
+  const element = h('div', { class: 'short-list' }, line);
+  let open = false;
+  const toggle = h('button', { type: 'button', class: 'link', onclick: () => { open = !open; draw(); } });
+  const draw = () => {
+    const rest = items.length - few;
+    aria(toggle, { expanded: open });
+    toggle.textContent = open ? 'Show fewer' : items[few - 1].endsWith('.') ? `Show ${rest} more` : `and ${rest} more`;
+    line.replaceChildren(lead, ' ', ...(open ? [] : [items.slice(0, few).join(join), rest ? ' ' : end]), ...(rest ? [toggle] : []));
+    element.querySelector('.pick-list')?.remove();
+    if (open) element.append(h('div', { class: 'pick-list' }, h('div', { class: 'pick-scroll' }, items.map(item => h('div', { class: 'pick-row' }, item)))));
+  };
+  draw();
+  return element;
 }
 
 // ---------- long lists ----------

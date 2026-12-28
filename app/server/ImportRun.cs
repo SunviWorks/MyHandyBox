@@ -40,6 +40,7 @@ sealed record ImportPlan(int Added, int Same, int Updated, int Copied, int Secre
     public bool NeedsPassword { get; init; }          // the file holds secret values and no password was given yet
     public bool ChangedFile { get; init; }            // the readable part was edited after the file was exported
     [JsonIgnore] public Dictionary<string, string> KnownAs { get; init; } = new();      // name in the file -> the name it has here
+    [JsonIgnore] public Dictionary<string, string> Here { get; init; } = new();         // id in the file -> id of what stands for it here
 }
 
 // The bookkeeping of one import. What the person decided comes in per key; "skip" leaves a new item out.
@@ -51,6 +52,14 @@ sealed class ImportRun(IReadOnlyDictionary<string, string>? choices)
     readonly List<NewItem> added = new();
     readonly List<ImportConflict> conflicts = new();
     int same, updated, copied, secrets, empty;
+    readonly Dictionary<string, string> here = new(StringComparer.Ordinal);
+
+    // Which item here stands for one of the file: what pointed at theirs points at this now. "" = not known yet (a dry run
+    // of a copy, which has no id until it is made).
+    public void StandsFor(string theirs, string mine)
+    {
+        if (theirs != "") here.TryAdd(theirs, mine);
+    }
 
     // Whether an id from a file may become an id here.
     public static bool IsUsableId(string id) => UsableId.IsMatch(id);
@@ -94,5 +103,5 @@ sealed class ImportRun(IReadOnlyDictionary<string, string>? choices)
 
     public bool ChangesAnything => added.Count + updated + copied > 0;
 
-    public ImportPlan Plan() => new(added.Count, same, updated, copied, secrets, empty, conflicts) { NewItems = added };
+    public ImportPlan Plan() => new(added.Count, same, updated, copied, secrets, empty, conflicts) { NewItems = added, Here = here };
 }

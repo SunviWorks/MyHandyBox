@@ -2,6 +2,20 @@
 // List helpers shared by the lists of every feature that need no DOM (unit-tested in tests/unit-test.js): the order, the words of a search, and the parts of a text to mark.
 // What counts as found is search-core.js, loaded before this is used.
 
+// How many names of a list are said in one line: three at most, fewer when they are long, always one.
+const SHOWN_NAMES = 3, SHOWN_CHARACTERS = 60;
+function fittingNames(names) {
+  let count = 0, length = 0;
+  while (count < Math.min(SHOWN_NAMES, names.length) && (count === 0 || length + names[count].length <= SHOWN_CHARACTERS)) length += names[count++].length;
+  return count;
+}
+
+// A list of any length as words: 'a, b, c and 4 more'.
+function someOf(names) {
+  const few = fittingNames(names);
+  return names.slice(0, few).join(', ') + (names.length > few ? ` and ${names.length - few} more` : '');
+}
+
 // Pinned first (for the items that can be pinned), then by name ('name'), by the last change ('updated') or by creation ('added'),
 // newest first. Items without dates (made before dates were recorded) come last; equal dates fall back to the stored order, where
 // the newest is at the end. Shared by the lists that show it.

@@ -30,6 +30,5 @@ registerFeature({
     },
   },
   itemAction: { text: '⏰ Remind me', title: 'Add a to-do linked to this', run: ({ type, id, name }) => todoDialog({ text: name, link: { type, id } }), more: item => expiryAction(item) },
-  itemPanel: { element: item => todoPanel(item) },
   keys: { '/todo.html': [...KEY_SEARCH, ['Alt+N', 'New to-do'], ['Enter', 'Add it'], ['↑ ↓', 'Move through the to-dos (Space ticks one)']] },
 });

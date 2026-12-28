@@ -47,6 +47,9 @@ class Bookmark : IAudited
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Imported { get; set; }                                   // sent when it comes from a file: a value without text is kept empty (and reported); never stored
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Partial { get; set; }                                    // of a file only: the sender left values out, so taking theirs keeps what did not come; never stored
+
     // Who made / last changed it and when (see Audit). Absent in files made before they existed.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? CreatedBy { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? CreatedAt { get; set; }
@@ -65,6 +68,8 @@ sealed record RevealedValue(string Value)
 
 class BookmarkStore(Vault vault)
 {
+    public Vault Vault => vault;
+
     public const string Mask = "••••••••";
     const int KeepDeleted = 200;                                          // the _deleted file keeps the most recent ones
 
@@ -144,7 +149,7 @@ class BookmarkStore(Vault vault)
     // Secrets = secret texts that come in. Empty = fields that came without any text (another product can hold what this one cannot).
     // placeName gives the words a person knows a place of a value by, for the lines that say what differs.
     public ImportPlan Import(IReadOnlyList<Bookmark> incoming, IReadOnlyDictionary<string, string>? choices, bool dryRun, IReadOnlyList<KeyValuePair<string, string>>? alsoWrite = null,
-        Func<string, string>? placeName = null)
+        Func<string, string>? placeName = null, ImportBatch? batch = null)
     {
         lock (gate)
         {
@@ -159,7 +164,7 @@ class BookmarkStore(Vault vault)
                 if (run.Take(theirs.Id, i) is not { } key) continue;      // twice in the file
                 var match = mine.FirstOrDefault(b => b.Id == theirs.Id) ?? mine.FirstOrDefault(b => Key(b) == Key(theirs));
                 var changes = match == null ? null : Differences(match, theirs, placeName ?? (id => id));
-                if (changes is { Count: 0 }) { run.Same(); continue; }
+                if (changes is { Count: 0 }) { run.StandsFor(theirs.Id, match!.Id); run.Same(); continue; }
                 if (run.LeftOut(key)) continue;
 
                 var reason = match != null ? "changed" : "name";
@@ -170,14 +175,14 @@ class BookmarkStore(Vault vault)
                     changes ??= Differences(match, theirs, placeName ?? (id => id));
                     choice = run.Choose(key, theirs.Name, reason, Choices, reason == "changed" ? "keep" : "copy",
                         new Dictionary<string, List<ValueChange>> { ["update"] = changes });
-                    if (choice == "keep") continue;
+                    if (choice == "keep") { run.StandsFor(theirs.Id, match.Id); continue; }
                 }
 
                 var brings = theirs.Values.Where(v => v.IsSecret).Sum(v => Texts(v).Count(text => !string.IsNullOrEmpty(text)));
                 var kept = choice == "update" ? match : null;             // a secret that was not sent stays as it is here
                 var lacks = theirs.Values.Count(v => HasNoText(v) || SecretStillMissing(v, kept));
                 if (choice == "add") run.Add(key, theirs.Name, brings, lacks); else run.Apply(choice, brings, lacks);
-                if (dryRun) continue;
+                if (dryRun) { run.StandsFor(theirs.Id, choice == "add" ? theirs.Id : choice == "copy" ? "" : match!.Id); continue; }
 
                 var old = choice == "update" ? all.First(b => b.Id == match!.Id) : null;
                 var idIsFree = ImportRun.IsUsableId(theirs.Id) && choice != "copy" && all.All(b => b == old || b.Id != theirs.Id);
@@ -188,6 +193,7 @@ class BookmarkStore(Vault vault)
                     made.Pinned = false;
                     Audit.StampNew(made);
                     all.Add(made);
+                    run.StandsFor(theirs.Id, made.Id);
                     continue;
                 }
                 made.Pinned = old.Pinned;
@@ -195,6 +201,7 @@ class BookmarkStore(Vault vault)
                 made.CreatedAt = old.CreatedAt;
                 Audit.StampEdit(made);
                 all[all.IndexOf(old)] = made;
+                run.StandsFor(theirs.Id, made.Id);
                 old.Id = Guid.NewGuid().ToString("N");                    // theirs has the id now; Undo of the set-aside one adds it beside
                 old.DeletedAt = DateTime.UtcNow;
                 setAside.Add(old);
@@ -205,7 +212,8 @@ class BookmarkStore(Vault vault)
                 var files = (alsoWrite ?? []).ToList();
                 if (run.ChangesAnything) files.Add(new(Paths.BookmarksFile, FileText(all)));
                 if (setAside.Count > 0) files.Add(new(Paths.DeletedBookmarksFile, FileText(Read(Paths.DeletedBookmarksFile).Concat(setAside).TakeLast(KeepDeleted).ToList())));
-                if (files.Count > 0) ExportFile.Save(files);                  // all of them, or none
+                if (batch != null) batch.Files.AddRange(files);               // the caller saves them with the rest of its import
+                else if (files.Count > 0) ExportFile.Save(files);             // all of them, or none
             }
             return run.Plan();
         }
@@ -215,13 +223,28 @@ class BookmarkStore(Vault vault)
     // the file does not carry can be kept; without, such a text is empty.
     static Bookmark Prepared(Bookmark theirs, Bookmark? old, string id)
     {
-        var values = Paired(old, theirs).Select(pair =>
+        var pairs = Paired(old, theirs);
+        var values = pairs.Select(pair =>
         {
             var (v, stored) = pair;
             var value = new BookmarkValue { Id = stored?.Id ?? v.Id, Label = v.Label, IsSecret = v.IsSecret, Value = v.Value ?? (stored == null ? "" : null) };
+            if (theirs.Partial && stored != null)                           // nothing that did not come is wiped
+            {
+                if (value.Value == "") value.Value = null;
+            }
             return value;
         }).ToList();
+        if (theirs.Partial && old != null)                                  // and a field that did not come stays where it was
+            values = old.Values.Select(mine => pairs.FindIndex(p => p.Mine == mine) is var at && at >= 0 ? values[at] : Unsent(mine))
+                .Concat(values.Where((_, i) => pairs[i].Mine == null)).ToList();
         return new Bookmark { Id = id, Name = theirs.Name, Description = theirs.Description, Tags = theirs.Tags, Values = values, Imported = true };
+    }
+
+    // A stored field as the store takes it when nothing of it comes in: every text kept.
+    static BookmarkValue Unsent(BookmarkValue mine)
+    {
+        var value = new BookmarkValue { Id = mine.Id, Label = mine.Label, IsSecret = mine.IsSecret, Value = null };
+        return value;
     }
 
     // Each of their fields beside the field of mine it would go into: the one with its id, or else one of the same kind and name.
@@ -256,7 +279,8 @@ class BookmarkStore(Vault vault)
 
         var pairs = Paired(mine, theirs);
         foreach (var (field, stored) in pairs)
-            changes.AddRange(stored == null ? NewField(field, placeName) : FieldDifferences(stored, field, placeName));
+            changes.AddRange(stored == null ? NewField(field, placeName) : FieldDifferences(stored, field, placeName, theirs.Partial));
+        if (theirs.Partial) return changes;             // what did not come is kept: nothing goes, and the order stays mine
         foreach (var gone in mine.Values.Where(v => pairs.All(p => p.Mine != v)))
             changes.Add(new ValueChange(FieldName(gone), gone.IsSecret ? null : gone.Value, null) { Removed = true });
         var order = pairs.Where(p => p.Mine != null).Select(p => mine.Values.IndexOf(p.Mine!)).ToList();
@@ -271,7 +295,7 @@ class BookmarkStore(Vault vault)
         yield return new ValueChange(name, null, Said(field.Value));
     }
 
-    IEnumerable<ValueChange> FieldDifferences(BookmarkValue mine, BookmarkValue theirs, Func<string, string> placeName)
+    IEnumerable<ValueChange> FieldDifferences(BookmarkValue mine, BookmarkValue theirs, Func<string, string> placeName, bool partial)
     {
         var name = FieldName(theirs);
         if (mine.Label != theirs.Label.Trim()) yield return new ValueChange("Field name", FieldName(mine), name);
@@ -285,6 +309,7 @@ class BookmarkStore(Vault vault)
             if (mine.IsSecret)
                 return string.IsNullOrEmpty(sent) || Plain(mine, kept) == sent ? null : new ValueChange(where, null, theirs.IsSecret ? null : sent);
             var (before, after) = ((kept ?? "").Trim(), (sent ?? "").Trim());
+            if (partial && after == "") return null;
             if (theirs.IsSecret) return string.IsNullOrEmpty(sent) || before == sent ? null : new ValueChange(where, before, null);
             return before == after ? null : new ValueChange(where, before, after);
         }

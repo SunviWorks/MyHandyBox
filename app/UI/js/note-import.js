@@ -299,7 +299,7 @@ async function runImport(sources) {
   const picker = h('input', { type: 'file', multiple: true, hidden: true });
   const folderPicker = h('input', { type: 'file', multiple: true, hidden: true, webkitdirectory: true });
   folderPicker.setAttribute('webkitdirectory', '');
-  const wanted = h('p', { class: 'small', style: 'margin:0 0 8px' });
+  const wanted = h('div', { style: 'margin:0 0 8px' });
   const addMissing = h('button', { class: 'btn', type: 'button', onclick: () => picker.click() }, 'Choose the picture files…');
   const addFolder = h('button', { class: 'btn', type: 'button', onclick: () => folderPicker.click() }, 'Choose the folder that has them…');
   const missingBox = h('div', { class: 'import-missing', hidden: true },
@@ -320,7 +320,7 @@ async function runImport(sources) {
   const showMissing = () => {
     const names = missingFileNames(made);
     missingBox.hidden = names.length === 0;
-    wanted.textContent = names.length ? `Looking for: ${names.join(', ')}` : '';
+    wanted.replaceChildren(...(names.length ? [shortList('Looking for:', names, { className: 'small' })] : []));
     const types = [...new Set(names.map(name => extensionOf(name)).filter(Boolean))];
     picker.accept = types.map(type => `.${type}`).join(',') || '.png,.jpg,.jpeg,.gif,.webp,.svg';      // only the types that are missing
   };

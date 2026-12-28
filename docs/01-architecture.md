@@ -64,7 +64,7 @@ A bookmark file made by one SunviWorks product opens in another, so the layout i
 Everything is readable except the secret values. `secrets` is there only when the sender included some; they are encrypted (AES-256-GCM) with a key made from the sharing password
 (at least 10 characters) by PBKDF2-SHA256, and an import warns when the readable part was edited afterwards. A reader refuses another `format` or `content`, a newer `version`,
 a wrong password and a file over its size limit (20 MB by default, changed in **Settings**). It keeps a bookmark that has a name and at least one value, ignores every key it does not
-know, and treats a missing key as empty. A file from a product that can keep a different value per situation has more keys; MyHandyBox uses the `value` of a field and ignores the rest.
+know, and treats a missing key as empty. The sender may leave out single fields of a bookmark; it then says `"partial": true`, and updating your copy keeps what did not come. A file from a product that can keep a different value per situation has more keys; MyHandyBox uses the `value` of a field and ignores the rest.
 
 ## 6. Known limits
 

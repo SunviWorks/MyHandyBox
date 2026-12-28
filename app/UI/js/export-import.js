@@ -2,7 +2,8 @@
 // Developed by Aseem Sharma
 //
 // The two dialogs every export and import uses, so they look and read the same everywhere:
-//   askExport  - which secret values go along (none unless ticked), their sharing password, and a message for the other person.
+//   askExport  - one list of what goes (tickChooser), whether secret values go along (not unless ticked), their sharing
+//                password, and a message for the other person.
 //   runImport  - the sender's message and the password, then one summary with safe choices already made (each new item
 //                ticked, each different one kept as it is), then the import.
 //   runStepImport - the same for a file that holds several kinds: a screen for each, one to check, and only then the import.
@@ -41,102 +42,270 @@ function showSome(box, boxes) {
   box.indeterminate = ticked > 0 && ticked < boxes.length;
 }
 
-// Which of the secrets go: a list box that scrolls by itself, so forty secrets leave the dialog its size. All are ticked at
-// first. Each thing's secrets stand under its name, with a box that does them all; the top box and the groups' boxes work on
-// what Find shows.
-// secrets: [{ key, group: { id, name }, label, note }], those of one group next to each other.
-function secretChooser(secrets) {
-  const alone = secrets.length === 1;       // one secret: one row, nothing to find
-  const only = s => secrets.filter(other => other.group.id === s.group.id).length === 1;      // a thing's one secret needs no line of its own above it
-  const rows = secrets.map(s => {
-    const box = h('input', { type: 'checkbox', checked: true, value: s.key });
-    const text = only(s) ? `${s.group.name} – ${s.label}` : s.label;
-    const name = h('span', {}, text);
-    return { s, box, text, name, row: h('label', { class: only(s) ? 'pick-row pick-item' : 'pick-row pick-item pick-child' }, box, name, s.note ? h('span', { class: 'warn-text' }, s.note) : '') };
+// One list of what a file will hold, as a tree: each thing with its tick and the icon of its kind (typeIcon), and under it a
+// tick for each of its values, so that any one can be left behind. All are ticked at first. Find knows names, kinds, the names
+// and places of values and the values that are not secret; the top box works on what is shown.
+// things: [{ key, id, name, kind, noun, listed, neededBy, why, keeps, dropsFields, unnamed }]. A thing with listed: false is
+// there only for the things that need it (their ids): it leaves the list when none of them is ticked, and says why while one
+// is. keeps: it goes whether or not its values are ticked. dropsFields: a field none of whose values is ticked is left out
+// altogether. unnamed: what a value is called where it has no name.
+// values: [{ owner, field, at, label, place, secret, preview, note }] (the server's OfferedRow). owner: the id of the thing
+// that holds it; field and at: what the export is told. A secret one is listed only while secret values are included.
+function tickChooser(things, { values = [], changed = () => {} } = {}) {
+  let included = false;
+  const box = value => h('input', { type: 'checkbox', checked: true, value });
+  const entries = things.map(thing => {
+    const held = values.filter(value => value.owner === thing.id);
+    // one plain value in one place is the thing itself: its own row shows it
+    const solo = !thing.keeps && held.length === 1 && !held[0].secret && !held[0].place;
+    const rows = held.map(value => {
+      const tick = box(`${value.field}@${value.at}`);
+      const label = value.label || thing.unnamed || (value.place ? '' : 'Value');
+      const name = h('span', { class: 'pick-label' }, label);
+      const preview = h('span', { class: 'pick-preview muted' }, value.secret ? '••••••' : value.preview);
+      const row = h('label', { class: 'pick-row pick-value', title: value.secret ? null : value.preview }, tick,
+        label ? name : '',                                  // a value with no name starts with its place
+        h('span', { class: 'pick-place' }, value.place ? h('span', { class: 'pick-chip' }, value.place) : ''),
+        h('span', { class: 'pick-lock' }, value.secret ? typeIcon('Secret') : ''),
+        preview,
+        value.note ? h('span', { class: 'warn-text' }, value.note) : '');
+      return { value, label, name, preview, box: tick, row, mine: true };
+    });
+    const tick = box(thing.key);
+    const name = h('span', { class: 'pick-name' }, thing.name), extra = h('span', { class: 'pick-extra muted' }), why = h('span', { class: 'muted' });
+    const fold = h('button', { class: 'pick-fold', type: 'button', 'aria-label': `Values of ${thing.name}` });
+    const under = h('div', { class: 'pick-values' }, solo ? [] : rows.map(r => r.row));
+    const group = h('div', { class: 'pick-group' },
+      h('div', { class: 'pick-line' }, fold, h('label', { class: 'pick-row pick-item' }, tick, typeIcon(thing.kind), name, extra, why)), under);
+    return { thing, rows, solo, box: tick, name, extra, why, fold, under, group, mine: true, off: false, open: true };
   });
-  const groups = [];
-  for (const row of rows) {
-    if (groups.at(-1)?.id !== row.s.group.id) {
-      const box = h('input', { type: 'checkbox', checked: true });
-      const name = h('span', {}, row.s.group.name);
-      groups.push({ id: row.s.group.id, text: row.s.group.name, box, name, rows: [], row: h('label', { class: 'pick-row pick-group' }, box, name) });
-    }
-    groups.at(-1).rows.push(row);
-  }
-  const every = h('input', { type: 'checkbox', checked: true, 'aria-label': 'All secrets shown' });
+
+  const visible = entry => entry.rows.filter(r => included || !r.value.secret);
+  const goes = entry => !entry.off && entry.mine && (!!entry.thing.keeps || !visible(entry).length || visible(entry).some(r => r.mine));
+  const going = () => entries.filter(goes);
+  const sending = () => going().flatMap(entry => visible(entry).filter(r => r.mine && r.value.secret));
+  const matches = (thing, words, row) => matchesSearch({ name: `${thing.name} ${thing.kind} ${row?.label ?? ''} ${row?.value.place ?? ''}`,
+    tags: [], text: row && !row.value.secret ? row.value.preview : '' }, words);
+  const foldable = () => entries.filter(e => !e.off && !e.solo && visible(e).length);
+
+  const every = h('input', { type: 'checkbox', checked: true, 'aria-label': 'All items shown' });
   const count = h('span', { class: 'pick-count' });
-  const find = h('input', { type: 'search', autocomplete: 'off', placeholder: 'Find…', 'aria-label': 'Find a secret', title: 'Search the names of the secrets and of what they belong to' });
+  const foldAll = h('button', { class: 'link pick-fold-all', type: 'button' });
+  const find = h('input', { type: 'search', autocomplete: 'off', placeholder: 'Find…', 'aria-label': 'Find an item', title: 'Search names, kinds, field names and the values that are not secret' });
   const none = h('p', { class: 'muted small', hidden: true }, 'Nothing matches.');
-  const warning = h('p', { class: 'warn-text', hidden: true });
-  const chosen = () => rows.filter(r => r.box.checked).map(r => r.box.value);
+
   const show = () => {
-    count.textContent = `${chosen().length} of ${rows.length}`;
-    showSome(every, rows.filter(r => !r.row.hidden).map(r => r.box));
-    for (const group of groups) showSome(group.box, group.rows.filter(r => !r.row.hidden).map(r => r.box));
-    const noted = rows.filter(r => r.box.checked && r.s.note);
-    warning.hidden = !noted.length;
-    if (noted.length) warning.textContent = `${noted.length} of them ${noted.length === 1 ? 'is' : 'are'} ${noted[0].s.note}.`;
-  };
-  const set = (some, on) => { for (const r of some) if (!r.row.hidden) r.box.checked = on; };
-  every.addEventListener('change', () => { set(rows, every.checked); show(); });
-  for (const group of groups) group.box.addEventListener('change', () => { set(group.rows, group.box.checked); show(); });
-  for (const row of rows) row.box.addEventListener('change', show);
-  find.addEventListener('input', () => {
     const words = searchWords(find.value);
-    const mark = (element, text) => element.replaceChildren(...[marked(text, words, true)].flat());
-    for (const r of rows) {
-      r.row.hidden = !matchesSearch({ name: `${r.s.group.name} ${r.s.label}`, tags: [], text: r.s.note }, words);
-      mark(r.name, r.text);
+    for (const e of entries) e.off = false;
+    const listed = new Set(entries.filter(e => e.thing.listed !== false && goes(e)).map(e => e.thing.id));
+    for (const e of entries) {
+      const needed = (e.thing.neededBy ?? []).some(id => listed.has(id));
+      e.off = e.thing.listed === false && !needed;
+      const on = goes(e), under = visible(e), self = matches(e.thing, words);
+      e.why.textContent = needed ? e.thing.why : '';
+      e.box.checked = on && under.every(r => r.mine);
+      e.box.indeterminate = on && !e.box.checked;
+      let found = false;
+      for (const r of e.rows) {
+        const there = included || !r.value.secret;
+        r.row.hidden = !there || !(self || matches(e.thing, words, r));
+        r.box.checked = on && r.mine;
+        r.name.replaceChildren(...[marked(r.label, words, true)].flat());
+        if (!r.value.secret) r.preview.replaceChildren(...[marked(r.value.preview, words, true)].flat());
+        found ||= !r.row.hidden;
+      }
+      e.group.hidden = e.off || !(self || found);
+      e.name.replaceChildren(...[marked(e.thing.name, words, true)].flat());
+      const open = e.open || words.length > 0;
+      e.under.hidden = !open;
+      e.fold.classList.toggle('none', e.solo || !under.length);
+      e.fold.setAttribute('aria-expanded', String(open));
+      // what the line of the thing has to say of its values
+      const unsent = e.rows.length - under.length;
+      e.extra.replaceChildren(...e.solo ? [marked(e.rows[0].value.preview, words, true)].flat()
+        : unsent ? [typeIcon('Secret'), ` ${plural(unsent, 'secret value')} not sent`]
+          : !open && under.length ? [plural(under.length, 'value')] : []);
     }
-    for (const group of groups) {
-      group.row.hidden = group.rows.every(r => r.row.hidden);
-      mark(group.name, group.text);
+    none.hidden = entries.some(e => !e.group.hidden);
+    count.textContent = `${going().length} of ${entries.filter(e => !e.off).length}`;
+    const shown = entries.filter(e => !e.group.hidden).flatMap(e => [e.box, ...visible(e).filter(r => !r.row.hidden && !e.solo).map(r => r.box)]);
+    every.checked = shown.length > 0 && shown.every(b => b.checked);
+    every.indeterminate = !every.checked && shown.some(b => b.checked || b.indeterminate);
+    foldAll.hidden = !foldable().length;
+    foldAll.textContent = foldable().some(e => e.open) ? 'Collapse all' : 'Expand all';
+  };
+
+  every.addEventListener('change', () => {
+    const words = searchWords(find.value);
+    for (const e of entries.filter(e => !e.group.hidden)) {
+      const self = matches(e.thing, words);
+      if (every.checked || self) e.mine = every.checked;
+      // every value Find lets through, listed or not: with nothing ticked the secret ones leave the list, and still have to follow
+      for (const r of e.rows) if (self || matches(e.thing, words, r)) r.mine = every.checked;
     }
-    none.hidden = rows.some(r => !r.row.hidden);
+    show(); changed();
+  });
+  for (const e of entries) {
+    e.box.addEventListener('change', () => {
+      e.mine = e.box.checked;
+      for (const r of e.rows) r.mine = e.mine;
+      show(); changed();
+    });
+    for (const r of e.rows) r.box.addEventListener('change', () => {
+      if (r.box.checked) {
+        if (!goes(e)) for (const other of e.rows) other.mine = false;       // one value of a thing left out: only that one
+        e.mine = true;
+      }
+      r.mine = r.box.checked;
+      show(); changed();
+    });
+    e.fold.addEventListener('click', () => { e.open = !e.open; show(); });
+  }
+  foldAll.addEventListener('click', () => {
+    const open = !foldable().some(e => e.open);
+    for (const e of entries) e.open = open;
     show();
   });
+  find.addEventListener('input', show);
   find.addEventListener('keydown', event => { if (event.key === 'Enter') event.preventDefault(); });      // Enter must not press Export
-  const element = h('div', { class: 'pick-list' },
-    alone ? null : h('div', { class: 'pick-head' }, h('label', {}, every, 'Secrets: ', count), find),
-    h('div', { class: 'pick-scroll' }, groups.flatMap(g => [g.rows.length > 1 ? g.row : null, ...g.rows.map(r => r.row)]), none));
+  const element = h('div', { class: 'pick-list tree' },
+    things.length === 1 && values.length < 2 ? null : h('div', { class: 'pick-head' }, h('label', {}, every, 'Items: ', count), foldAll, find),
+    h('div', { class: 'pick-scroll' }, entries.map(e => e.group), none));
   show();
-  return { element: [element, warning], chosen };
+  return {
+    element,
+    include: on => { included = on; show(); },
+    ticked: () => going().map(e => e.thing.key),
+    // what the export is told to leave behind: things, whole fields and single values
+    without: () => entries.filter(e => !e.off).flatMap(e => {
+      if (!goes(e)) return [e.thing.key];
+      const under = visible(e);
+      const dropped = new Set(e.thing.dropsFields
+        ? under.map(r => r.value.field).filter(field => under.every(r => r.value.field !== field || !r.mine)) : []);
+      return [...dropped, ...under.filter(r => !r.mine && !dropped.has(r.value.field)).map(r => `${r.value.field}@${r.value.at}`)];
+    }),
+    // the secret values that could go with what is ticked, the fields of those that do, and what there is to know about them
+    available: () => entries.filter(e => !e.off && e.mine).reduce((sum, e) => sum + e.rows.filter(r => r.value.secret).length, 0),
+    secrets: () => [...new Set(sending().map(r => r.value.field))],
+    noted: () => sending().filter(r => r.value.note).map(r => r.value.note),
+    // '2 of 3 bookmarks · 1 note · 2 values left out'
+    holds: () => {
+      const kinds = new Map();
+      for (const e of entries.filter(e => !e.off)) {
+        const kind = kinds.get(e.thing.noun) ?? { some: 0, all: 0 };
+        kind.all++;
+        if (goes(e)) kind.some++;
+        kinds.set(e.thing.noun, kind);
+      }
+      const left = going().reduce((sum, e) => sum + visible(e).filter(r => !r.mine).length, 0);
+      return [...[...kinds].map(([noun, { some, all }]) => (some === all ? plural(all, noun) : `${some} of ${plural(all, noun)}`)),
+        ...(left ? [`${plural(left, 'value')} left out`] : [])].join(' · ');
+    },
+  };
 }
 
-// secrets: [{ key, group, label, note }] - what could go along. notes: lines said at the foot. warning: what the sender
-// should think about first.
-// send({ secrets, passphrase, message }) returns { file }, a text or a Blob; it is downloaded as fileName.
-async function askExport({ title, secrets = [], notes = [], warning = '', send, fileName }) {
-  const include = h('input', { type: 'checkbox', name: 'include-secrets' });
-  const chooser = secretChooser(secrets);
+const MIN_SHARING_PASSWORD = 10;       // the server's rule (ExportFile), said here while it is typed
+
+// The two boxes of the sharing password, each with what is wrong with it right under it, where the person is looking.
+function sharingPassword() {
   const pass = h('input', { type: 'password', autocomplete: 'off' }), again = h('input', { type: 'password', autocomplete: 'off' });
-  const secretPart = h('div', { class: 'transfer', hidden: true },
-    chooser.element,
-    h('div', { class: 'pick-passwords' }, passwordBox('Sharing password', pass), passwordBox('Type it again', again)),
-    h('p', { class: 'muted small' }, 'At least 10 characters, not your master password. Only secret values are encrypted. Send the password another way than the file.'));
+  const first = h('p', { class: 'field-said', 'aria-live': 'polite' }), second = h('p', { class: 'field-said', 'aria-live': 'polite' });
+  let tried = false, refused = '';
+  const say = (line, text, wrong) => {
+    line.textContent = text;
+    line.classList.toggle('wrong', !!text && wrong);
+  };
+  const check = () => {
+    const short = pass.value.length < MIN_SHARING_PASSWORD, started = tried || pass.value !== '';
+    say(first, refused || (short ? `At least ${MIN_SHARING_PASSWORD} characters${started ? ` (${pass.value.length} so far)` : ''}.` : ''), !!refused || started);
+    // while the second is still on the way to the first, it is not wrong yet
+    const differs = again.value !== pass.value && (tried || (again.value !== '' && !pass.value.startsWith(again.value)));
+    say(second, differs ? 'The two passwords do not match.' : '', true);
+  };
+  pass.addEventListener('input', () => { refused = ''; check(); });
+  again.addEventListener('input', check);
+  check();
+  return {
+    element: h('div', { class: 'pick-passwords' }, h('div', {}, passwordBox('Sharing password', pass), first), h('div', {}, passwordBox('Type it again', again), second)),
+    value: () => pass.value,
+    // on Export: says what is wrong and gives the box to go to, or null
+    wrong: () => {
+      tried = true;
+      check();
+      return pass.value.length < MIN_SHARING_PASSWORD ? pass : again.value !== pass.value ? again : null;
+    },
+    refuse: message => { refused = message; check(); return pass; },     // the server will not take it (the master password)
+  };
+}
+
+// The line under a pop-up's buttons that says why nothing happened: beside them, so it is seen however small the window.
+const errorLine = () => h('div', { class: 'error-text', role: 'alert' });
+
+// things and values: see tickChooser. notes: said at the foot, as one line. warning: what the sender should think about
+// first. choice: a question of the page's own about the file, { content, answer() }; what it answers goes to send with the
+// rest. allowNone: a file that holds no ticked thing is still worth making.
+// send({ secrets, without, passphrase, message }, ticked) returns { file }, a text or a Blob; it is downloaded as fileName.
+async function askExport({ title, things, values = [], choice = null, notes = [], warning = '', allowNone = false, send, fileName }) {
+  const include = h('input', { type: 'checkbox', name: 'include-secrets' }), includeText = document.createTextNode('');
+  const includeRow = h('label', { class: 'check' }, include, includeText);
+  const chooser = tickChooser(things, { values, changed: () => settle() });
+  const password = sharingPassword();
+  const alsoUsed = h('p', { class: 'warn-text', hidden: true });
+  const secretPart = h('div', { class: 'transfer', hidden: true }, password.element, alsoUsed,
+    h('p', { class: 'notice' }, 'Use a new password, not your master password. Share it with your recipients separately from the file.'));
+  const holds = h('p', { class: 'holds-line' });
+  // the list stays closed until someone wants to choose; open, it takes the room the window has and scrolls inside itself
+  const choose = h('button', { class: 'link choose', type: 'button', 'aria-expanded': 'false', onclick: () => {
+    chooser.element.hidden = !chooser.element.hidden;
+    choose.setAttribute('aria-expanded', String(!chooser.element.hidden));
+  } }, 'Choose what to send');
+  chooser.element.hidden = true;
   const message = h('textarea', { rows: 2, maxLength: MAX_MESSAGE });
-  const error = h('div', { class: 'error-text', role: 'alert' });
+  const error = errorLine();
   const dialog = transferDialog(title,
-    secrets.length ? h('label', { class: 'check' }, include, `Include secret values (${secrets.length})`) : null,
-    secrets.length ? secretPart : null,
+    includeRow, secretPart,
+    h('div', { class: 'holds' }, holds, things.length ? [choose, chooser.element] : null),
+    choice?.content,
     h('label', {}, 'Message for the person importing (optional)', message),
     warning ? h('p', { class: 'notice' }, warning) : null,
-    notes.map(line => h('p', { class: 'muted small' }, line)),
-    error, transferButtons(h('button', { class: 'btn primary', value: 'ok' }, 'Export')));
-  dialog.classList.add('wide');
-  include.addEventListener('change', () => { secretPart.hidden = !include.checked; });
+    notes.length ? h('p', { class: 'muted small' }, notes.join(' ')) : null,
+    transferButtons(error, h('button', { class: 'btn primary', value: 'ok' }, 'Export')));
+  dialog.classList.add('wide', 'export');
+  const asking = () => include.checked && chooser.available() > 0;
+  const settle = () => {
+    const available = chooser.available();
+    includeText.textContent = `Include secret values (${available})`;
+    includeRow.hidden = !available;
+    secretPart.hidden = !asking();
+    chooser.include(asking());                      // the secret values are listed only while they are included
+    const noted = chooser.noted();
+    alsoUsed.hidden = !noted.length;
+    alsoUsed.textContent = noted.length ? `${plural(noted.length, 'secret value')} being sent ${noted.length === 1 ? 'is' : 'are'} ${noted[0]}.` : '';
+    holds.textContent = `Holds ${chooser.holds() || 'no items'}`;
+  };
+  include.addEventListener('change', settle);
+  settle();
+  let goTo = null;                                   // the box that needs another look
   try {
-    while ((await openDialog(dialog)) === 'ok') {
-      const chosen = include.checked ? chooser.chosen() : [];
-      if (include.checked && !chosen.length) { error.textContent = 'Choose at least one secret, or untick "Include secret values".'; continue; }
-      if (chosen.length && pass.value !== again.value) { error.textContent = 'The two passwords do not match.'; continue; }
+    for (;;) {
+      const answer = openDialog(dialog);
+      goTo?.focus();
+      goTo?.scrollIntoView?.({ block: 'center' });
+      if ((await answer) !== 'ok') return;
+      goTo = null;
+      error.textContent = '';
+      const going = chooser.secrets();
+      if (!allowNone && !chooser.ticked().length) { error.textContent = 'Tick at least one item.'; continue; }
+      if (going.length && (goTo = password.wrong())) continue;
       try {
-        const body = { secrets: chosen, passphrase: chosen.length ? pass.value : '', message: message.value };
-        const { file } = await withUnlock(() => send(body));
+        const body = { secrets: going, without: chooser.without(), passphrase: going.length ? password.value() : '', message: message.value, ...choice?.answer() };
+        const ticked = chooser.ticked();
+        const { file } = await withUnlock(() => send(body, ticked));
         return file instanceof Blob ? downloadBlob(file, fileName) : downloadText(file, fileName);
       } catch (failure) {
+        if (failure.code === 'sharing-password') goTo = password.refuse(failure.message);
         // the password question was cancelled: back to this pop-up, with everything as it was
-        error.textContent = failure.code === 'cancelled' ? '' : failure.message;
+        else error.textContent = failure.code === 'cancelled' ? '' : failure.message;
       }
     }
   } finally { dialog.remove(); }
@@ -146,13 +315,12 @@ async function askExport({ title, secrets = [], notes = [], warning = '', send, 
 // person cancelled.
 async function openImportFile(title, send, first) {
   const pass = h('input', { type: 'password', autocomplete: 'off' });
-  const error = h('div', { class: 'error-text', role: 'alert' });
+  const error = errorLine();
   const dialog = transferDialog(title,
     first.message ? h('p', { class: 'muted small' }, 'Message from the sender') : null,
     first.message ? h('p', { class: 'message-text' }, first.message) : null,
     first.needsPassword ? passwordBox('Sharing password', pass) : null,
-    error,
-    transferButtons(h('button', { class: 'btn primary', value: 'ok' }, 'Continue')));
+    transferButtons(error, h('button', { class: 'btn primary', value: 'ok' }, 'Continue')));
   try {
     for (;;) {
       if ((await openDialog(dialog)) !== 'ok') return null;
@@ -300,7 +468,8 @@ async function confirmImport({ noun, title, plan, emptyNote }) {
 
 // The screens of a stepped import, in one dialog: Back and Next move between them (a screen keeps what was chosen on it),
 // and the last one says what will happen. Returns what the person chose, or null when cancelled.
-// steps: [{ name, content, draw(), answer() }]. review(answers) resolves to { heading, lines, warnings, count } for them.
+// steps: [{ name, content, draw(), answer() }]. review(answers) resolves to { heading, lines, warnings, count } for them;
+// a line is a text, or an element such as a shortList.
 async function walkSteps(title, steps, review) {
   const stepLine = h('p', { class: 'step-line muted small', 'aria-live': 'polite' });
   const pages = steps.map(step => h('div', { class: 'transfer step' }, step.content));
@@ -326,7 +495,8 @@ async function walkSteps(title, steps, review) {
       next.disabled = back.disabled = true;                        // one question to the server at a time
       try {
         const { heading, lines, warnings, count } = await review(answers());
-        last.replaceChildren(h('p', {}, heading), ...warnings.map(text => h('p', { class: 'notice' }, text)), ...lines.map(text => h('p', { class: 'muted small' }, text)));
+        last.replaceChildren(h('p', {}, heading), ...warnings.map(text => h('p', { class: 'notice' }, text)),
+          ...lines.map(line => (line instanceof Node ? line : h('p', { class: 'muted small' }, line))));
         ok.disabled = count === 0;
       } catch (failure) {
         if (failure.code !== 'cancelled') error.textContent = failure.message;
@@ -346,6 +516,7 @@ async function walkSteps(title, steps, review) {
   for (const step of steps) step.draw();
   ok.disabled = true;
   show();
+  if (!steps.length) void go(0);                                   // nothing to decide: straight to the check
   try {
     return (await openDialog(dialog)) === 'ok' ? answers() : null;
   } finally { dialog.remove(); }
@@ -353,8 +524,9 @@ async function walkSteps(title, steps, review) {
 
 // Imports a file that holds several kinds: one screen for each that has something to decide, then one to check; nothing is
 // saved until Import is pressed there. stepsFor(plan) gives the screens (one with no content is left out), check(plan, answers)
-// says what the last one shows for a dry run with those answers. Resolves to the plan carried out, or null.
-async function runStepImport({ title, send, stepsFor, check }) {
+// says what the last one shows for a dry run with those answers. waiting(plan): something comes in without anything to decide,
+// so the check screen is shown by itself. Resolves to the plan carried out, or null.
+async function runStepImport({ title, send, stepsFor, check, waiting = () => false }) {
   const first = await withUnlock(() => send({ dryRun: true }));
   let opened = { plan: first, passphrase: '' };
   if (first.message || first.needsPassword) {
@@ -363,7 +535,7 @@ async function runStepImport({ title, send, stepsFor, check }) {
   }
   const { plan, passphrase } = opened;
   const steps = stepsFor(plan).filter(step => step.content.flat().length);
-  if (!steps.length) {
+  if (!steps.length && !waiting(plan)) {
     showToast('Nothing to import: what is in this file is already here.');
     return null;
   }

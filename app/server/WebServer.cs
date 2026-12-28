@@ -182,6 +182,10 @@ partial class WebServer
             Console.WriteLine($"  [error] {ex.Message}");
             await SendJsonAsync(response, new { error = ex.Message }, 500);
         }
+        catch (SharingPasswordException ex)      // said at the box it was typed in; nothing that was typed is logged
+        {
+            await SendJsonAsync(response, new { error = ex.Message, code = "sharing-password" }, 400);
+        }
         catch (ArgumentException ex)             // the user typed something we cannot accept
         {
             Console.WriteLine($"  [refused] {request.HttpMethod} {request.Url?.AbsolutePath}: {ex.Message}");      // the reason only, never what was sent

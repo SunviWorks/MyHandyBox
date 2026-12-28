@@ -20,6 +20,10 @@ static class AllOrNothing
     const char Made = '+';          // in the list, before a file that was not there: putting back means removing it
     public const string Waiting = ".import-";      // a folder named like this was only waiting to be moved in: undone, it is removed
 
+    // A place for what a move takes away and nobody needs afterwards: it is put back when the write fails, and goes with the
+    // journal's folder when it succeeds.
+    public static string Discard(Journal journal) => Path.Combine(FolderOf(journal), "old-" + Guid.NewGuid().ToString("N"));
+
     static string MovesOf(Journal journal) => Path.Combine(FolderOf(journal), "moves.json");
 
     public static string FolderOf(Journal journal) => Path.Combine(Paths.DataDir, journal.Folder);

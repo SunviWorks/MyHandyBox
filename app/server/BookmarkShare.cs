@@ -12,7 +12,7 @@ static class BookmarkShare
 {
     const string Kind = "bookmarks";
 
-    class FileValue
+    internal class FileValue
     {
         public string Id { get; set; } = "";
         public string Label { get; set; } = "";
@@ -20,16 +20,19 @@ static class BookmarkShare
         public string Value { get; set; } = "";
     }
 
-    class FileBookmark
+    internal class FileBookmark
     {
         public string Id { get; set; } = "";
         public string Name { get; set; } = "";
         public string Description { get; set; } = "";
         public List<string> Tags { get; set; } = new();
         public List<FileValue> Values { get; set; } = new();
+
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+        public bool Partial { get; set; }                                // the sender left some of it out (see Bookmark.Partial)
     }
 
-    class SecretText
+    internal class SecretText
     {
         public string Value { get; set; } = "";
     }
@@ -39,24 +42,15 @@ static class BookmarkShare
     static string Key(string bookmarkId, string valueId) => $"{bookmarkId}/{valueId}";
 
     // `secretKeys` are the "<bookmark id>/<field id>" of the secret fields to send along; none = no password and no vault needed.
-    public static string Export(BookmarkStore store, IReadOnlyCollection<string> ids, IReadOnlyCollection<string> secretKeys, string passphrase, string? message)
+    // `without` is what the sender unticked: a whole field by that same key, or one value of it (ExportFile.Unticked).
+    public static string Export(BookmarkStore store, IReadOnlyCollection<string> ids, IReadOnlyCollection<string> secretKeys, string passphrase, string? message,
+        IReadOnlyCollection<string>? without = null)
     {
         var note = ExportFile.Message(message);
-        if (secretKeys.Count > 0) ExportFile.CheckPassword(passphrase);
-        var chosen = secretKeys.Count > 0 ? store.Open(ids) : store.List().Where(b => ids.Contains(b.Id)).ToList();
-        if (chosen.Count == 0) throw new ArgumentException("Choose at least one bookmark.");
-
+        if (secretKeys.Count > 0) ExportFile.CheckPassword(passphrase, store.Vault);
         var secrets = new SortedDictionary<string, SecretText>(StringComparer.Ordinal);
-        var readable = chosen.OrderBy(b => b.Name, StringComparer.OrdinalIgnoreCase).ThenBy(b => b.Id, StringComparer.Ordinal).Select(b => new FileBookmark
-        {
-            Id = b.Id, Name = b.Name, Description = b.Description, Tags = b.Tags,
-            Values = b.Values.Select(v =>
-            {
-                var value = new FileValue { Id = v.Id, Label = v.Label, IsSecret = v.IsSecret, Value = v.IsSecret ? "" : v.Value ?? "" };
-                if (v.IsSecret && secretKeys.Contains(Key(b.Id, v.Id)) && Carried(v) is { } carried) secrets[Key(b.Id, v.Id)] = carried;
-                return value;
-            }).ToList(),
-        }).ToList();
+        var (readable, chosen) = Written(store, ids, secretKeys, secrets, (without ?? []).ToHashSet());
+        if (chosen.Count == 0) throw new ArgumentException("Choose at least one bookmark.");
 
         var file = ExportFile.Start(Kind, note);
         var written = JsonSerializer.SerializeToNode(readable, ExportFile.Options)!;
@@ -66,10 +60,39 @@ static class BookmarkShare
         return ExportFile.Finish(file);
     }
 
-    // The texts of one opened secret field that may leave this computer; null when there is nothing.
-    static SecretText? Carried(BookmarkValue field)
+    // The chosen bookmarks as a file holds them; the ticked secrets go into `secrets`.
+    internal static (List<FileBookmark> Readable, List<Bookmark> Chosen) Written(BookmarkStore store, IReadOnlyCollection<string> ids,
+        IReadOnlyCollection<string> secretKeys, SortedDictionary<string, SecretText> secrets, IReadOnlySet<string> without)
     {
-        var secret = new SecretText { Value = field.Value ?? "" };
+        var chosen = secretKeys.Count > 0 ? store.Open(ids) : store.List().Where(b => ids.Contains(b.Id)).ToList();
+        var readable = chosen.OrderBy(b => b.Name, StringComparer.OrdinalIgnoreCase).ThenBy(b => b.Id, StringComparer.Ordinal).Select(b =>
+        {
+            var partial = false;
+            var values = new List<FileValue>();
+            foreach (var v in b.Values)
+            {
+                var key = Key(b.Id, v.Id);
+                if (without.Contains(key)) { partial = true; continue; }
+                bool Sent(string at)
+                {
+                    if (!ExportFile.Unticked(without, key, at)) return true;
+                    partial = true;
+                    return false;
+                }
+                var value = new FileValue { Id = v.Id, Label = v.Label, IsSecret = v.IsSecret, Value = v.IsSecret || !Sent("") ? "" : v.Value ?? "" };
+                if (v.IsSecret && secretKeys.Contains(key) && Carried(v, Sent) is { } carried) secrets[key] = carried;
+                values.Add(value);
+            }
+            return new FileBookmark { Id = b.Id, Name = b.Name, Description = b.Description, Tags = b.Tags, Values = values, Partial = partial };
+        }).ToList();
+        return (readable, chosen);
+    }
+
+
+    // The texts of one opened secret field that may leave this computer; null when there is nothing.
+    static SecretText? Carried(BookmarkValue field, Func<string, bool> sent)
+    {
+        var secret = new SecretText { Value = sent("") ? field.Value ?? "" : "" };
         var any = secret.Value != "";
         return any ? secret : null;
     }
@@ -94,6 +117,10 @@ static class BookmarkShare
         var plan = store.Import(incoming, request.Choices, request.DryRun, also, placeName) with { Message = message, NeedsPassword = needsPassword, ChangedFile = changed };
         return plan;
     }
+
+    // The bookmarks of a list as a file holds them, ready for the store.
+    internal static List<Bookmark> Arriving(JsonNode? list, Func<string, SecretText?> secretOf) => Bookmarks(list).Select(b => Incoming(b, secretOf)).ToList();
+
 
 
     // The entries that are bookmarks (a name and at least one value), with nothing left null.
@@ -123,7 +150,7 @@ static class BookmarkShare
     // As the store takes it: a secret text the file does not carry is null ("leave what is there").
     static Bookmark Incoming(FileBookmark from, Func<string, SecretText?> secretOf) => new()
     {
-        Id = from.Id, Name = from.Name.Trim(), Description = from.Description, Tags = from.Tags,
+        Id = from.Id, Name = from.Name.Trim(), Description = from.Description, Tags = from.Tags, Partial = from.Partial,
         Values = from.Values.Select(v =>
         {
             var secret = v.IsSecret ? secretOf(Key(from.Id, v.Id)) : null;

@@ -45,7 +45,7 @@ record NoteSummary(string Id, string Name, List<string> Tags, string Snippet, in
 record NoteContent(string Id, string Name, List<string> Tags, string Text, bool Pinned,
     string? CreatedBy, string? CreatedAt, string? UpdatedBy, string? UpdatedAt);
 
-class NoteStore
+partial class NoteStore
 {
     public const long MaxImageBytes = 15 * 1024 * 1024;
     const int MaxTextChars = 1_000_000;
@@ -97,7 +97,7 @@ class NoteStore
     Dictionary<string, Known> ReadAll()
     {
         var notes = new Dictionary<string, Known>();
-        var present = Directory.EnumerateDirectories(NotesDir).ToList();
+        var present = Directory.EnumerateDirectories(NotesDir).Where(f => !Path.GetFileName(f).StartsWith(AllOrNothing.Waiting, StringComparison.Ordinal)).ToList();
         folders.Clear();
         foreach (var folder in present)
         {
@@ -196,7 +196,7 @@ class NoteStore
             string folder;
             if (string.IsNullOrEmpty(id))
             {
-                id = $"{DateTime.UtcNow:yyyyMMddHHmmss}-{Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(4)).ToLowerInvariant()}";
+                id = NewId();
                 meta = new NoteMeta { Id = id };
                 Audit.StampNew(meta);
                 Directory.CreateDirectory(NotesDir);                     // the folder may be gone (deleted by hand while running): saving must still work
@@ -290,7 +290,7 @@ class NoteStore
         {
             var folder = FolderOf(id);
             Directory.CreateDirectory(DeletedNotesDir);
-            Directory.Move(folder, UniquePath(DeletedNotesDir, Path.GetFileName(folder)));
+            DataFile.MoveFolderOrSay(folder, UniquePath(DeletedNotesDir, Path.GetFileName(folder)), "note");
             folders.Remove(id);
         }
     }
@@ -300,11 +300,21 @@ class NoteStore
         lock (gate)
         {
             if (!IdPattern.IsMatch(id)) throw new ArgumentException("Not a note.");
-            if (folders.ContainsKey(id) || Directory.Exists(NotesDir) && ScanFolders(NotesDir).Any(f => f.Id == id)) return;     // already back
+            var live = Directory.Exists(NotesDir) && ScanFolders(NotesDir).Any(f => f.Id == id);
             var deleted = Directory.Exists(DeletedNotesDir) ? ScanFolders(DeletedNotesDir).FirstOrDefault(f => f.Id == id) : default;
-            if (deleted.Id == null) throw new KeyNotFoundException("That note is not in the deleted list any more.");
+            if (deleted.Id == null)
+            {
+                if (live) return;                                          // already back
+                throw new KeyNotFoundException("That note is not in the deleted list any more.");
+            }
             var target = UniquePath(NotesDir, Path.GetFileName(deleted.Folder));
-            Directory.Move(deleted.Folder, target);
+            DataFile.MoveFolderOrSay(deleted.Folder, target, "note");
+            if (live)                              // an import brought another note under this id: this one gets its own
+            {
+                var meta = ReadMeta(target);
+                meta.Id = id = NewId();
+                WriteMeta(target, meta);
+            }
             folders[id] = target;
         }
     }
@@ -321,6 +331,8 @@ class NoteStore
             if (Directory.Exists(DeletedNotesDir))
                 foreach (var found in ScanFolders(DeletedNotesDir).ToList()) DeletedItems.Remove(found.Folder);      // only the folders that are notes
     }
+
+    static string NewId() => $"{DateTime.UtcNow:yyyyMMddHHmmss}-{Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(4)).ToLowerInvariant()}";
 
     // ---- folders
 
@@ -346,6 +358,7 @@ class NoteStore
         var result = new List<(string? Id, string Folder)>();
         foreach (var folder in Directory.EnumerateDirectories(directory))
         {
+            if (Path.GetFileName(folder).StartsWith(AllOrNothing.Waiting, StringComparison.Ordinal)) continue;      // one an import was preparing
             string? id = null;
             try { id = ReadMeta(folder).Id; }
             catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException) { /* silent-ok: a damaged note.json is reported when that note is opened; here the folder name stands in for the id */ }
@@ -357,9 +370,9 @@ class NoteStore
 
     // A folder name for this title that no other note uses (case-insensitive: Windows and macOS cannot tell "A" from "a").
     // `current` is this note's own folder, which stays as it is when it already fits.
-    string FreeFolderName(string title, string? current)
+    string FreeFolderName(string title, string? current, IReadOnlyCollection<string>? reserved = null)
     {
-        var taken = Directory.EnumerateDirectories(NotesDir).Select(Path.GetFileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var taken = Directory.EnumerateDirectories(NotesDir).Select(Path.GetFileName).Concat(reserved ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var own = current == null ? null : Path.GetFileName(current);
         var baseName = FolderBase(title);
         for (var n = 1; ; n++)
@@ -402,7 +415,7 @@ class NoteStore
         }
     }
 
-    static string UniquePath(string directory, string name)
+    internal static string UniquePath(string directory, string name)
     {
         var path = Path.Combine(directory, name);
         for (var n = 2; Directory.Exists(path); n++) path = Path.Combine(directory, $"{name}-{n}");

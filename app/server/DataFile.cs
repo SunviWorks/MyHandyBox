@@ -61,6 +61,24 @@ static class DataFile
         }
     }
 
+    // For a folder that has to move because the person asked (delete, undo): when it stays in use, say so and what to do.
+    internal static void MoveFolderOrSay(string from, string to, string what)
+    {
+        try { MoveFolder(from, to); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new ArgumentException($"The {what} could not be moved ({ex.Message.TrimEnd('.')}). Something is using its folder: close any editor, terminal or Explorer window opened on it, then try again.");
+        }
+    }
+
+    // A folder with everything in it, copied to where there is none (or over what is there).
+    public static void CopyFolder(string from, string to)
+    {
+        Directory.CreateDirectory(to);
+        foreach (var file in Directory.GetFiles(from)) File.Copy(file, Path.Combine(to, Path.GetFileName(file)), overwrite: true);
+        foreach (var folder in Directory.GetDirectories(from)) CopyFolder(folder, Path.Combine(to, Path.GetFileName(folder)));
+    }
+
     // Best-effort cleanup of a leftover temp folder / file. It never stops the work in progress, but it is never silent either:
     // the console names what could not be removed. Something already gone is fine.
     public static void TryDeleteFolder(string folder)

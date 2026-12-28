@@ -2,7 +2,7 @@
 // The part of To-Do that is on every page: it asks now and then what is due and shows it (a card at the bottom right, a count
 // beside "To-Do" in the top bar, a browser notification once the person has allowed them), the dialog that adds or edits a
 // to-do, and the names of linked items. reminder.html (the small window the server opens) shows only the card.
-// Also the box of to-dos on another page's item, and "Remind before it expires".
+// Also "Remind before it expires".
 // Loaded before common.js: nothing here runs until the page has loaded.
 
 const REMINDER_POLL_MS = 15000;          // a page in the background may be slowed down to once a minute; the server allows for that
@@ -88,37 +88,6 @@ function expiryAction({ type, id, name, values = [] }) {
         : 'The expiry date could not be read. Choose when to be reminded.',
     });
   } }];
-}
-
-// The open to-dos of one thing, with a line to add another, for a page that shows that thing.
-function todoPanel({ type, id }) {
-  const list = h('ul', {});
-  const what = h('input', { type: 'text', maxLength: 500, autocomplete: 'off', placeholder: 'Add a to-do, then Enter' });
-  aria(what, { label: 'Add a to-do here' });
-  const error = h('div', { class: 'error-text small', role: 'alert' });
-  const add = async () => {
-    try {
-      await saveTodo({ text: what.value, link: { type, id } });
-      what.value = error.textContent = '';
-      todoChanged();
-    } catch (problem) { error.textContent = problem.message; }
-  };
-  what.addEventListener('input', () => { error.textContent = ''; });
-  what.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); void add(); } });
-  const panel = h('section', { class: 'todo-panel' }, h('h3', {}, 'To-Do'), list, what, error,
-    h('button', { type: 'button', class: 'link small', onclick: () => todoDialog({ link: { type, id }, picked: '' }) }, '⏰ Add with a reminder'));
-  const draw = async () => {
-    const mine = (await api('/api/todo')).filter(item => !item.done && item.link?.type === type && item.link.id === id);
-    list.replaceChildren(...mine.map(item => {
-      const tick = h('input', { type: 'checkbox', onchange: () => completeTodo(item, true) });
-      aria(tick, { label: `Done: ${item.text}` });
-      return h('li', {}, tick, h('a', { href: `/todo.html?item=${item.id}` }, item.text), item.due ? h('span', { class: 'muted small' }, whenText(item)) : null);
-    }));
-  };
-  const reload = () => draw().catch(problem => { error.textContent = `Could not load the to-dos: ${problem.message}`; });
-  document.addEventListener('todo-changed', reload);
-  void reload();
-  return panel;
 }
 
 // The things to-dos may link to, from the features that have them (`linkable` in features.js):

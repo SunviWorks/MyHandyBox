@@ -113,6 +113,17 @@ class Vault
 
     public void Lock() { lock (gate) key = null; }
 
+    // Asked before a file leaves this computer: one password must not open both it and the secrets here. Opens and changes nothing.
+    public bool IsMasterPassword(string text)
+    {
+        lock (gate)
+        {
+            if (file == null || text == "" || !Crypto.IterationsAreUsable(file.Iterations)) return false;
+            try { return Crypto.Decrypt(Crypto.DeriveKey(text, Convert.FromBase64String(file.Salt), file.Iterations), file.Check) == CheckText; }
+            catch (Exception ex) when (ex is CryptographicException or FormatException) { return false; }
+        }
+    }
+
     // Encrypts every stored secret with a new passphrase (PassphraseChange: all or nothing). The current one is asked for even
     // while unlocked. The caller holds the stores that write secrets, so none of them saves in between.
     public PassphraseChanged ChangePassphrase(string current, string next)

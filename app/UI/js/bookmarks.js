@@ -233,7 +233,6 @@ function valueRow(v, b) {
 
 // A secret field: dots, with buttons to show it (it hides itself again) and to copy it. The text is only fetched when
 // asked for, after the passphrase if the vault is locked.
-const SHOWN_FOR_MS = 30000;
 function secretRow(v, b, masked, badgeEl, label) {
   if (masked === '') return h('div', { class: 'bm-value secret' }, badgeEl, label, h('span', { class: 'muted small' }, 'not set'));
   const content = h('span', { class: 'bm-secret' }, '••••••••');
@@ -243,10 +242,9 @@ function secretRow(v, b, masked, badgeEl, label) {
     }).text;
   };
   const failed = error => { if (error.code !== 'cancelled') showError(error.message); };
-  let timer = null;
-  const hide = () => { clearTimeout(timer); timer = null; content.textContent = '••••••••'; content.classList.remove('open'); setEye(show, false); };
+  const hide = () => { content.textContent = '••••••••'; content.classList.remove('open'); setEye(show, false); };
   const show = eyeButton('Show or hide this secret', async () => {
-    if (timer) return hide();
+    if (show.getAttribute('aria-pressed') === 'true') return hide();
     try {
       const text = await real();
       const row = content.isConnected ? content : document.querySelector(`[data-secret="${b.id} ${v.id}"]`);     // unlocking redraws the list
@@ -255,8 +253,6 @@ function secretRow(v, b, masked, badgeEl, label) {
       row.textContent = text;
       row.classList.add('open');
       setEye(eye, true);
-      const hideThis = () => { row.textContent = '••••••••'; row.classList.remove('open'); setEye(eye, false); };
-      if (row === content) timer = setTimeout(hide, SHOWN_FOR_MS); else setTimeout(hideThis, SHOWN_FOR_MS);
     } catch (error) { failed(error); }
   }, { extraClass: 'bm-reveal' });
   content.dataset.secret = `${b.id} ${v.id}`;
@@ -375,14 +371,17 @@ function openSelected() {
 // ---- Export the ticked bookmarks (or all shown), and import: a browser's bookmarks.html or a .json file made with Export. Reading the files is in
 // bookmarks-pure.js. What is already here is skipped (never duplicated), and nothing is added before the person says yes.
 
-// The secret fields that can go along, one row each.
-function secretsOf(picked) {
+// Every value of these bookmarks, one row each, for the list of the export pop-up (tickChooser). A secret's text is never in it.
+function bookmarkValues(picked) {
   const rows = [];
   for (const bookmark of picked) {
-    for (const value of bookmark.values.filter(v => v.isSecret)) {
-      let carried = !!value.value;
-      let note = '';
-      if (carried) rows.push({ key: `${bookmark.id}/${value.id}`, group: { id: bookmark.id, name: bookmark.name }, label: value.label || 'secret', note });
+    for (const value of bookmark.values) {
+      const secret = !!value.isSecret;
+      const row = (at, place, text, note = '') => rows.push({
+        owner: bookmark.id, field: `${bookmark.id}/${value.id}`, at, label: value.label, place, secret, preview: secret ? '' : text, note,
+      });
+      let place = '', note = '';
+      if (value.value) row('', place, value.value, note);
     }
   }
   return rows;
@@ -393,10 +392,11 @@ async function exportBookmarks(picked) {
   const notes = [];
   await askExport({
     title: `Export ${plural(picked.length, 'bookmark')}`,
-    secrets: secretsOf(picked),
+    things: picked.map(b => ({ key: b.id, id: b.id, name: b.name, kind: 'Bookmark', noun: 'bookmark', dropsFields: true, unnamed: 'No label' })),
+    values: bookmarkValues(picked),
     notes,
     fileName: `bookmarks-export-${todayStamp()}.json`,
-    send: body => api('/api/bookmarks/export', { ids: picked.map(b => b.id), ...body }),
+    send: (body, ticked) => api('/api/bookmarks/export', { ids: ticked, ...body }),
   });
 }
 

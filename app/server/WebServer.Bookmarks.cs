@@ -48,7 +48,7 @@ partial class WebServer
             {
                 var body = await ReadBodyAsync(request);
                 var ids = body.Required("ids").EnumerateArray().Select(i => i.GetString() ?? "").ToList();
-                var file = BookmarkShare.Export(bookmarks, ids, body.OptionalStrings("secrets") ?? [], body.OptionalString("passphrase") ?? "", body.OptionalString("message"));
+                var file = BookmarkShare.Export(bookmarks, ids, body.OptionalStrings("secrets") ?? [], body.OptionalString("passphrase") ?? "", body.OptionalString("message"), body.OptionalStrings("without"));
                 await SendJsonAsync(response, new { file });
                 break;
             }

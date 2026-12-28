@@ -29,7 +29,7 @@ const registerSetupPart = part => SETUP_PARTS.push(part);
 // names, no work at load); what it registers runs when the shared part asks for it.
 
 // What a feature offers to do with one item of a list page (its ⋯ menu): `itemAction: { text, title, run({ type, id, name }) }`,
-// with `more(item)` for further entries that only some items have. A box about one item: `itemPanel: { element(item) }`.
+// with `more(item)` for further entries that only some items have.
 // `quitNote: { text() -> Promise of a sentence or null }` is added to the Quit question. `welcome: { create(status) -> { element, answer() } or null }` is an
 // optional box on the first-run Welcome page.
 // What other features may link to: `linkable: { type, load() -> [{ id, name, url, kind }] }`.
@@ -38,7 +38,7 @@ const itemActions = (type, id, name, data = {}) => featureParts('itemAction')
   .map(part => ({ text: part.text, title: part.title, onclick: () => part.run({ type, id, name }) }));
 
 const FEATURES = [];
-const TYPE_ICONS = {};
+const TYPE_ICONS = { Secret: '🔒' };          // a secret can be part of other things too: the lock is everyone's
 const KEY_SEARCH = [['/', 'Go to the search box'], ['Esc', 'Clear the search box']];
 const keyNew = what => ['Alt+N', `New ${what}`];
 

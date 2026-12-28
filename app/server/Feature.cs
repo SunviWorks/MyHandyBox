@@ -20,6 +20,9 @@ using System.Text.Json.Nodes;
 record RunPlace(string Id, string ResultsDir);
 
 // A request that cannot be done now because of the state of something else (something already running): HTTP 409 with a code the page tests for.
+// The sharing password of an export cannot be used. The page says it at the box it was typed in.
+class SharingPasswordException(string message) : ArgumentException(message);
+
 class ConflictException(string message, string code) : InvalidOperationException(message)
 {
     public string Code { get; } = code;
