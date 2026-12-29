@@ -19,6 +19,7 @@ sealed record SettingEntry(string Key, string Group, bool InData, SettingType Ty
     public IReadOnlyList<(string Value, string Label)> Options { get; init; } = [];      // of a List
     public string? TryRoute { get; init; }      // where the page sends the chosen value to try it out (a button beside it)
     public Func<bool>? Shown { get; init; }     // not offered where it cannot do anything
+    public Func<string, string>? Check { get; init; }     // of a Text: the value to keep, or ArgumentException saying what is wrong
 }
 
 static class SettingsCatalog
@@ -128,6 +129,7 @@ static class SettingsCatalog
                 if (value.ValueKind != JsonValueKind.String) throw new ArgumentException($"“{entry.Label}” must be text.");
                 var text = value.GetString()!.Trim();
                 if (entry.Key == "userName") return JsonValue.Create(AppSettings.CleanUserName(text))!;
+                if (entry.Check != null) text = entry.Check(text);
                 return entry.Type == SettingType.Folder ? JsonValue.Create(CleanFolder(text))! : JsonValue.Create(text)!;
         }
     }
