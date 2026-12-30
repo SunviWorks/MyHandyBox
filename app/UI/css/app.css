@@ -83,6 +83,7 @@ footer { padding: 8px 28px 12px; text-align: center; font-size: 12px; color: var
    list and for what sits inside a box or a table row. (Search everything is taller on purpose: it is all its pop-up is.) */
 input, select, textarea { width: 100%; padding: 7px 10px; border: 1px solid var(--line-b); border-radius: 8px; background: var(--card); color: var(--text); font: inherit; font-size: 14px; font-weight: 400; }      /* typed text is never bold, even under a bold label */
 input:where(:not([type=checkbox], [type=radio], [type=range], [type=file], [type=color])), select { height: var(--box-h); }
+[aria-invalid="true"] { border-color: var(--write); }
 /* a box with its buttons inside (show, copy) */
 .box-tools { display: flex; align-items: center; gap: 4px; min-width: 0; height: var(--box-h); padding-right: 3px; border: 1px solid var(--line-b); border-radius: 8px; background: var(--card); }
 .box-tools > input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; outline: none; }

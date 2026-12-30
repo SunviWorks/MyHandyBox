@@ -72,7 +72,7 @@ sealed class AutoStart(HostOs os, string folder, string projectDir, string searc
     public void Repair()
     {
         var target = Target();
-        if (target == null || File.Exists(Path.Combine(target, "Program.cs"))) return;
+        if (target == null || File.Exists(Path.Combine(target, "app", "Program.cs"))) return;
         try { Enable(); }
         catch (ArgumentException ex) { Console.WriteLine($"  [warn] {ex.Message}"); }
     }

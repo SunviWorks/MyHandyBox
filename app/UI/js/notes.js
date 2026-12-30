@@ -54,6 +54,7 @@ let programmatic = false;      // true while our own code edits the text (toolba
 // ---------- the list ----------
 
 let listRequest = 0;           // number of the newest list request: an older, slower answer must not replace a newer one
+let openRequest = 0;           // number of the newest note asked for (or started): a slower answer for an earlier choice is dropped
 let revealOpenNote = false;    // a note was just opened: the list, once drawn, brings it into view (never while the person is only searching)
 let noNotesAtAll = null;       // null until the list has been asked for; then true when there is not a single note (only judged when no search or filter is on)
 const tagPicker = tagFilter(tagChips, { onPick: tag => { activeTag = tag === activeTag ? '' : tag; refreshList(); } });      // the tag area of the left pane (common.js)
@@ -185,6 +186,7 @@ searchBox.addEventListener('input', () => { clearTimeout(searchTimer); searchTim
 // ---------- opening, creating, deleting ----------
 
 async function startNote() {
+  openRequest++;
   await flush();
   note = { id: '', name: '', tags: [], text: '', pinned: false };
   lastEditAt = 0;
@@ -194,10 +196,16 @@ async function startNote() {
   loadList();
 }
 
+// What was clicked last is what shows: opening takes a moment, and the person may have chosen something else meanwhile.
 async function openNote(id) {
+  const request = ++openRequest;                     // also when it is the one shown: that cancels a note still on its way
   if (id === note?.id) return;
   await flush();
-  note = source.open ? await source.open(id, pageParams) : await api('/api/notes/get?id=' + encodeURIComponent(id) + wsAnd);
+  const next = source.open ? await source.open(id, pageParams) : await api('/api/notes/get?id=' + encodeURIComponent(id) + wsAnd);
+  if (request !== openRequest) return;
+  do await flush(); while (saving);                  // what was typed while it loaded is saved before the editor lets the note go
+  if (request !== openRequest) return;
+  note = next;
   lastEditAt = Date.parse(note.updatedAt) || 0;      // no date (an old note, a result): treated as a long time ago
   mode = 'preview';              // an existing note opens to read; Edit (or a click on Write) changes it
   showEditor();
