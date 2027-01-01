@@ -85,6 +85,7 @@ set `"keepLogFile": true` in `app/myhandybox.settings.json`, start MyHandyBox ag
 | `dotnet run` complains about the SDK version | The SDK is older than 10.0.100 | Install the .NET 10 SDK |
 | "MyHandyBox is already running from another folder" | A second copy was started | Open the running one; to switch, **☰ > Quit** there and start the other again |
 | "Could not start on port 8775" | Already running, or another program uses the port | Run `stop.bat` / `./stop.sh`, or choose another port |
+| "... holds port 8775 but does not answer", or the page never loads and starting again only opens it | A copy from this folder is stuck | Run `stop.bat` / `./stop.sh`, then start it again |
 | "... is still inside the zip file" | The start file was run without extracting the zip | Right-click the zip, **Extract All**, and start it from the new folder |
 | The page says setup is needed | The Welcome page was not finished | Finish it (your name and a data folder) |
 | Something is wrong after moving the folder to another computer | The ready-to-run copy does not suit this computer | Delete the `fast-start` folder; it is prepared again |

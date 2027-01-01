@@ -15,6 +15,8 @@ fi
 # start.sh does the running (and runs MyHandyBox again after Restart). Wait until it is up, so a failure is not silent.
 # The log is emptied here first. The line that starts start.sh empties it too, but perhaps only after we have looked, and an
 # earlier run's "is running at" would then pass for this start.
+# /tmp is shared on Linux: a log left there by somebody else cannot be written, so this person gets one of their own.
+{ : > "$LOG"; } 2>/dev/null || LOG="${TMPDIR:-/tmp}/myhandybox-$(id -u).log"
 if ! : > "$LOG"; then
   echo "MyHandyBox could not start: its log cannot be written: $LOG"
   exit 1

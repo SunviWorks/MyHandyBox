@@ -82,7 +82,13 @@ static partial class Paths
     static DataLocation? Usable(string? typed, string source)
     {
         if (string.IsNullOrWhiteSpace(typed)) return null;
-        var full = Expand(typed);
+        string full;
+        try { full = Expand(typed); }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException)
+        {
+            Console.WriteLine($"  [warn] The data folder from {source} is not a usable path ({ex.Message}).");
+            return null;
+        }
         if (!IsInsideApp(full)) return new DataLocation(full, source);
         Console.WriteLine($"  [warn] The data folder '{full}' (from {source}) is inside {Product.Name}'s own folder, so it is not used. Choose one outside {RootDir}.");
         return null;

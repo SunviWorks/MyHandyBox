@@ -61,7 +61,7 @@ partial class WebServer
         for (var attempt = 1; ; attempt++)
         {
             try { start(); error = ""; return true; }
-            catch (HttpListenerException ex) { error = ex.Message; return false; }
+            catch (Exception ex) when (ex is HttpListenerException or System.Net.Sockets.SocketException) { error = ex.Message; return false; }   // Linux and macOS may say it either way
             catch (ArgumentNullException) when (attempt < tries)
             {
                 GC.Collect();

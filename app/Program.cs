@@ -44,6 +44,10 @@ Console.WriteLine($"            Developed by {Product.Developer}");
 Console.WriteLine("==================================================");
 AutoStart.ForThisComputer().Repair();                // the start at login still points here after a move
 
+// A start nobody is watching (at sign-in, or Restart) may come before the drive of the data folder is connected: wait for it,
+// because the port is read from that folder too.
+if (Paths.DataDirChosen && Product.Env("RESTARTED") == "1") Startup.WaitForFolder(Paths.DataDir, TimeSpan.FromMinutes(2), TimeSpan.FromSeconds(1));
+
 // The port: "port" in <data>/metadata.json, else in myhandybox.settings.json, else 8775. Read once; a change needs a restart.
 int port;
 string portSource;
@@ -88,9 +92,20 @@ if (!server.TryStart(out var startError))
 {
     if (OtherCopy.Running(port) is { } running)
     {
-        if (!OtherCopy.IsThisFolder(running)) OtherCopy.Tell(running, server.Url);
-        else Console.Error.WriteLine($"{Product.Name} is already running at {server.Url}.");
-        return 1;
+        if (!OtherCopy.IsThisFolder(running))
+        {
+            OtherCopy.Tell(running, server.Url);
+            return 1;
+        }
+        if (!Startup.Answers(port, TimeSpan.FromSeconds(10)))
+        {
+            Console.Error.WriteLine($"{Product.Name} from this folder holds port {port} but does not answer. Run stop.bat / stop.sh, then start it again.");
+            return 1;
+        }
+        // this copy is already up (two starts at about the same time): what was asked for is there, so this is no failure
+        Console.WriteLine($"  {Product.Name} is running at {server.Url} already.");
+        await OpenPage();
+        return 0;
     }
     Console.Error.WriteLine($"Could not start on port {port}: {startError}");
     Console.Error.WriteLine($"Is {Product.Name} already running? Run stop.bat / stop.sh, or change \"port\" (now from {portSource}) to another number.");
@@ -98,8 +113,7 @@ if (!server.TryStart(out var startError))
 }
 
 // stop.bat / stop.sh find this process through the pid file.
-File.WriteAllText(Paths.PidFile, Environment.ProcessId.ToString());
-File.WriteAllLines(Paths.RunFile, new[] { server.Url, Environment.ProcessPath ?? "", Paths.RootDir });
+Startup.WriteMarks(Paths.PidFile, Paths.RunFile, server.Url);
 OtherCopy.Remember(port);
 
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
@@ -119,22 +133,25 @@ if (!Setup.Complete) Console.WriteLine("  First run: the Welcome page in your br
 Console.WriteLine("  Keep this window open. Press Ctrl+C, use the Quit button in the page, or run stop to quit.");
 Console.WriteLine();
 
-// After a restart on the same address the open page reloads itself, so no second tab is opened.
-if (Product.Env("NO_BROWSER") != "1" && Product.Env("RESTARTED") != "1")
-{
-    try
-    {
-        if (Product.Env("WINDOW") == "1") _ = Launcher.OpenInNewWindow(server.Url);
-        else Launcher.Open(server.Url);
-    }
-    catch (Exception ex) { Console.WriteLine($"  Could not open the browser ({ex.Message}). Open {server.Url} yourself."); }
-}
+_ = OpenPage();
 
 await server.RunAsync(stop.Token);
 
-File.Delete(Paths.PidFile);
-File.Delete(Paths.RunFile);
+Startup.Remove(Paths.PidFile, Paths.RunFile);
 OtherCopy.Forget(port);
 Console.WriteLine($"{Product.Name} stopped.");
 stopped.Set();
 return exitCode;
+
+// After a restart on the same address the open page reloads itself, and a start at login opens nothing.
+Task OpenPage()
+{
+    if (Product.Env("NO_BROWSER") == "1" || Product.Env("RESTARTED") == "1") return Task.CompletedTask;
+    try
+    {
+        if (Product.Env("WINDOW") == "1") return Launcher.OpenInNewWindow(server.Url);
+        Launcher.Open(server.Url);
+    }
+    catch (Exception ex) { Console.WriteLine($"  Could not open the browser ({ex.Message}). Open {server.Url} yourself."); }
+    return Task.CompletedTask;
+}

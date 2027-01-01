@@ -12,6 +12,7 @@ if not exist "%~dp0app\Program.cs" (
   if not "%MYHANDYBOX_NO_BROWSER%"=="1" pause
   exit /b 1
 )
+if /i "%~1"=="signin" goto signin
 cd /d "%~dp0app"
 set "MYHANDYBOX_LAUNCHER=1"
 rem The .NET tool that runs MyHandyBox reports nothing about its use to Microsoft and does not look for updates.
@@ -63,11 +64,39 @@ rem Exit code 42 = restart and keep the open page, 43 = restart and open the new
 
 :hide
 if defined DP_FAST ("%DP_FAST%" --hidden) else (call dotnet run --no-cache Program.cs -- --hidden)
-if errorlevel 1 (
+rem not "if errorlevel 1": a program that crashes ends with a negative number
+if not "%errorlevel%"=="0" (
   if not "%MYHANDYBOX_HIDDEN%"=="1" pause
   exit /b 1
 )
 exit /b 0
+
+rem At sign-in the file in the Startup folder and the scheduled task both run "start.bat signin". One start goes ahead at a
+rem time: the other waits, then finds MyHandyBox running (or tries itself, when the first start failed). No browser tab.
+:signin
+set "MYHANDYBOX_RESTARTED=1"
+set "DP_WAITS=0"
+set "DP_TRIES=200"
+if defined MYHANDYBOX_SIGNIN_TRIES set "DP_TRIES=%MYHANDYBOX_SIGNIN_TRIES%"
+:signin_wait
+set "DP_HELD="
+rem the lock file is held open while the block runs; Windows lets go of it however the start ends
+8>&2 2>nul (
+  9>"%TEMP%\myhandybox-signin.lock" (
+    set "DP_HELD=1"
+    2>&8 call "%~f0" hidden
+  )
+)
+if defined DP_HELD exit /b
+set /a DP_WAITS+=1
+rem a lock that can never be had must not mean that MyHandyBox does not start
+if %DP_WAITS% geq %DP_TRIES% goto signin_anyway
+ping -n 4 127.0.0.1 >nul
+goto signin_wait
+
+:signin_anyway
+call "%~f0" hidden
+exit /b
 
 :running
 set "DP_URL="
@@ -105,6 +134,8 @@ if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" set "DP_HELP=%~dp0app\help\dotnet-wind
 echo How to install it: "%DP_HELP%"
 if "%MYHANDYBOX_NO_BROWSER%"=="1" exit /b 1
 if "%MYHANDYBOX_HIDDEN%"=="1" exit /b 1
+rem nor at log in: nobody asked for a page then (the window says it)
+if "%MYHANDYBOX_RESTARTED%"=="1" exit /b 1
 start "" "%DP_HELP%"
 echo After installing, double-click start-hidden.bat again.
 pause

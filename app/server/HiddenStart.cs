@@ -41,6 +41,8 @@ static class HiddenStart
             var giveUpAt = DateTime.UtcNow + patience;
             while (WaitForSingleObject(child.Process, 300) == StillRunning && DateTime.UtcNow < giveUpAt)
                 if (Read(log).Contains(Up)) { output.WriteLine($"{Product.Name} is running without a window. Log: {log}"); return 0; }
+            // ended well and said it is running before it was looked at: it found MyHandyBox already running
+            if (GetExitCodeProcess(child.Process, out var ended) && ended == 0 && Read(log).Contains(Up)) { output.WriteLine($"{Product.Name} is running without a window. Log: {log}"); return 0; }
             // still running: slow (a first build on a busy computer), not failed
             error.WriteLine(WaitForSingleObject(child.Process, 0) == StillRunning
                 ? $"{Product.Name} is still not up. It may still start in a while; stop.bat ends it. What it said so far:"
@@ -80,6 +82,7 @@ static class HiddenStart
     static extern bool CreateProcess(string? application, StringBuilder commandLine, IntPtr processAttributes, IntPtr threadAttributes,
         bool inheritHandles, uint flags, IntPtr environment, string directory, ref StartupInfo startup, out ProcessInformation information);
 
+    [DllImport("kernel32.dll")] static extern bool GetExitCodeProcess(IntPtr process, out uint exitCode);
     [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(IntPtr handle, int milliseconds);
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
 }

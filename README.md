@@ -81,6 +81,10 @@ When a reminder is due:
 | MyHandyBox not running (also after **Quit**), or the computer off or asleep | Nothing at that moment. You are told when it next starts |
 
 - To be reminded also after you switch your computer on, turn on **Start MyHandyBox when I log in to this computer** (the Welcome page offers it, and it is in **☰ > Settings**).
+  - **Switch it on and off only in Settings.** On Windows it adds two things, a file in your Startup folder and a task in Task Scheduler (`MyHandyBox sign-in - <your user name>`), and either one alone starts MyHandyBox. If you remove or disable only one of them yourself (for example in Task Manager), MyHandyBox still starts through the other, and a removed one is put back the next time MyHandyBox starts.
+  - Switch it off in Settings **before you delete the MyHandyBox folder**.
+  - Starting MyHandyBox yourself works as usual, whether or not the start at log in worked.
+  - A data folder on a network drive that is not connected yet is waited for, for up to two minutes, by the start at log in. A start you make yourself does not wait: connect the drive and start again.
 - **Browser notifications** are an extra pop-up while a MyHandyBox tab is open behind others. Your browser asks your permission; the Welcome page
   and the To-Do page have an **Allow** button.
 - **📅 Calendar file** saves your coming reminders for the calendar on your phone, which can then remind you while this computer is off. It is a one-time copy.
@@ -184,6 +188,7 @@ More: [docs/02-secret-management.md](docs/02-secret-management.md) and [docs/04-
 | "MyHandyBox is already running from another folder" | You started a second copy. Open the running one; to switch, choose **☰ > Quit** there and start the other again. |
 | "Could not start on port 8775" | MyHandyBox may already be running (open <http://127.0.0.1:8775>), or another program uses that port. Stop it with `stop.bat` / `./stop.sh`, or choose another port in **Settings > Data & network**. |
 | The page says it has stopped | Start it again with `start-hidden.bat` / `./start-hidden.sh`. |
+| "... holds port 8775 but does not answer", or the page never loads and starting again only opens it | MyHandyBox is stuck. Stop it with `stop.bat` / `./stop.sh`, then start it again. |
 | Something is wrong after moving the folder to another computer, or you just want a clean start | Stop MyHandyBox, delete the `fast-start` folder and start again. It is prepared again; nothing of yours is in it. |
 | A problem with a file in your data folder | MyHandyBox says which file. Nothing is overwritten; fix the file or restore your backup. |
 

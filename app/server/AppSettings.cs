@@ -99,7 +99,7 @@ static class AppSettings
                 && idle.TryGetInt32(out var after) && after >= 0 && after <= MaxAutoLockMinutes)
                 VaultAutoLockMinutes = after;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
         {
             // The defaults stay (the Welcome page then asks again). Say why, so a hand-edit mistake is not a mystery.
             Console.WriteLine($"  [warn] Could not read {Paths.SettingsFile}: {ex.Message} Using the defaults.");
@@ -182,7 +182,7 @@ static class AppSettings
             foreach (var (key, value) in missing) root[key] = value;
             Write(root);
         }
-        catch (ArgumentException ex) { Console.WriteLine($"  [warn] {ex.Message}"); }
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException) { Console.WriteLine($"  [warn] {ex.Message}"); }
     }
 
     // Sets the given keys (null = leave as is) and keeps every other key. Written to a temp file first, then moved into place.
