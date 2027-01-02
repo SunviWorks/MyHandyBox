@@ -22,6 +22,7 @@ partial class WebServer
             {
                 var body = await ReadBodyAsync(request);
                 shortcut.Create(body.OptionalString("key") ?? "");
+                QuietStart.LookAfter(shortcut);
                 await SendJsonAsync(response, new { ok = true });
                 return true;
             }
@@ -29,6 +30,11 @@ partial class WebServer
             case "POST /api/shortcut/remove":
                 shortcut.Remove();
                 await SendJsonAsync(response, new { ok = true });
+                return true;
+
+            // the page that got the focus asks whether the desktop shortcut brought it there (see Summon)
+            case "POST /api/summoned":
+                await SendJsonAsync(response, new { search = Summon.Take(Paths.AppDir, DateTime.UtcNow) && AppSettings.QuickStartSearch });
                 return true;
 
             default:

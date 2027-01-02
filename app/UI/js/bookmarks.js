@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 let bookmarks = [];
 let activeTag = null;
 let shown = [];                                              // the bookmarks the current filters let through
-let onlyOne = null;                                          // ?id=: the one item picked elsewhere (common.js)
+let onlyOne = null;                                          // ?id=: the one item picked elsewhere (lists.js)
 const VIEW_KEY = PRODUCT.key('bookmarks.view');
 let view = localStorage.getItem(VIEW_KEY) || 'table';       // table | cards | grouped
 const SORT_KEY = PRODUCT.key('bookmarks.sort');
@@ -37,7 +37,7 @@ const kindMatches = b => kindFilter === 'all'
     await load();
     const find = takeQuery('find');
     if (find) { $('search').value = find; render(); }
-    onlyOne = onlyOneView($('list'), () => render());
+    onlyOne = onlyOneView($('list'), () => render(), { search: $('search') });
     render();
     if (takeQuery('new')) $('new-button').click();
     if (takeQuery('import')) showImportHelp();
@@ -50,7 +50,7 @@ $('search').addEventListener('input', () => render({ inSteps: true }));
 $('sort').addEventListener('change', () => { sort = $('sort').value; localStorage.setItem(SORT_KEY, sort); render(); });
 $('when').addEventListener('change', render);
 onPinned(() => load());
-searchShortcuts($('search'), { onNew: () => $('new-button').click() });      // / search, Alt+N new, Esc clears (common.js)
+searchShortcuts($('search'), { onNew: () => $('new-button').click() });      // / search, Alt+N new, Esc clears (lists.js)
 // the arrows go to a bookmark's first link or value, so Enter opens or copies it
 arrowList($('search'), $('list'), 'summary:not(.menu-btn), .bm, .bm-trow', entry => (entry.tagName === 'SUMMARY' ? entry
   : entry.querySelector('.bm-link, .bm-text') ?? entry.querySelector('.bm-value button') ?? entry.querySelector('.bm-head button, button')));
@@ -82,7 +82,7 @@ function renderSegments() {
 }
 
 
-const tagPicker = tagFilter($('tag-chips'), { onPick: tag => { activeTag = activeTag === tag ? null : tag; renderTagChips(); render(); } });   // the most used tags, the rest behind "N more" (common.js)
+const tagPicker = tagFilter($('tag-chips'), { onPick: tag => { activeTag = activeTag === tag ? null : tag; renderTagChips(); render(); } });   // the most used tags, the rest behind "N more" (tags.js)
 function renderTagChips() {
   if (activeTag && !bookmarks.some(b => b.tags.includes(activeTag))) activeTag = null;
   tagPicker.update(tagCounts(bookmarks), activeTag ?? '');

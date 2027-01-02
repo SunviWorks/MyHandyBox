@@ -109,9 +109,6 @@ abstract class Feature
 
 static partial class Features
 {
-    public static Feature? Find(string id) => All.FirstOrDefault(f => f.Id == id);
-    public static bool Has(string id) => Find(id) != null;
-
     // The links of the top bar, in the order of the list, the one of the page being served marked as the current one.
     public static string NavHtml(string page = "") => string.Concat(All.Where(f => f.Page != null).Select(f =>
         $"<a href=\"{f.Page}\"{(page != "" && (f.Page == "/" + page || f.MorePages.Contains("/" + page)) ? " class=\"current\"" : "")}>{System.Net.WebUtility.HtmlEncode(f.NavLabel)}</a>"));

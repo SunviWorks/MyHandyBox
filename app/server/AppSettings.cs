@@ -34,6 +34,8 @@ static class AppSettings
 
     public const int DefaultAutoLockMinutes = 10, MaxAutoLockMinutes = 1440;
 
+    // What is wrong with the file, in words for the person (null: nothing). The start goes on without it, and every page says this.
+    public static string? Problem { get; private set; }
     public static string? UserName { get; private set; }
     public static bool DiagramsOff { get; private set; }
     public static bool KeepLogFile { get; private set; }
@@ -51,6 +53,10 @@ static class AppSettings
     public static int MaxExportMegabytes { get; private set; } = DefaultExportMegabytes;
     public static long MaxExportBytes => MaxExportMegabytes * 1024L * 1024L;
 
+    // What the pages say about a settings file that cannot be used: short, and what to do (the console has the details).
+    static string PageNotice(string wrong) =>
+        $"{Product.SettingsFileName} in the app folder {wrong} Check its format, or delete it and restart {Product.Name}, which creates a new one with the default settings.";
+
     // Reads the settings from the file (called at start, and again after the Welcome page saved).
     public static void Load()
     {
@@ -65,10 +71,12 @@ static class AppSettings
         MaxRequestMegabytes = DefaultRequestMegabytes;
         MaxExportMegabytes = DefaultExportMegabytes;
         VaultAutoLockMinutes = DefaultAutoLockMinutes;
+        Problem = null;
         if (!File.Exists(Paths.SettingsFile)) return;
         try
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(Paths.SettingsFile));
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) throw new JsonException("It does not hold settings between { and }.");
             var name = doc.RootElement.TryGetProperty("userName", out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
             UserName = string.IsNullOrWhiteSpace(name) ? null : name.Trim();
             // A wrong type or an out-of-range number is ignored: the default stays.
@@ -106,8 +114,16 @@ static class AppSettings
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
         {
-            // The defaults stay (the Welcome page then asks again). Say why, so a hand-edit mistake is not a mystery.
+            // The defaults stay (the Welcome page then asks again). Say why, so a hand-edit mistake is not a mystery: all of it on
+            // the console, and simply what to do on the pages. The file is left as it is, for the person to repair.
             Console.WriteLine($"  [warn] Could not read {Paths.SettingsFile}: {ex.Message} Using the defaults.");
+            Problem = PageNotice("could not be read.");
+            return;
+        }
+        if (DataMetadata.SettingsPortProblem() is { } port)
+        {
+            Console.WriteLine($"  [warn] {port}");
+            Problem = PageNotice($"has a \"port\" that is not a whole number from {DataMetadata.MinPort} to {DataMetadata.MaxPort}.");
         }
     }
 

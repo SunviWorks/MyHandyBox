@@ -7,7 +7,7 @@ registerFeature({
   icons: { Bookmark: '🔖' },
   linkable: { type: 'bookmark', load: async () => (await api('/api/bookmarks')).map(b => ({ id: b.id, name: b.name, kind: 'Bookmark', url: `/bookmarks.html?id=${b.id}` })) },
   search: {
-    order: 2, label: 'Bookmarks', noun: 'bookmark', icon: '🔖', kinds: ['Bookmark'],
+    label: 'Bookmarks', noun: 'bookmark', icon: '🔖', kinds: ['Bookmark'],
     async load() {
       const lower = parts => parts.filter(Boolean).join(' ').toLowerCase();
       const bookmarks = await api('/api/bookmarks');
@@ -26,7 +26,7 @@ registerFeature({
   home: {
     actions: [{ label: '＋ New bookmark', href: '/bookmarks.html?new=1' }],
     pinOrder: 1,
-    start: { order: 2, card: () => ({ title: '🔖 Bring your bookmarks', text: 'From your browser; folders become tags.', label: 'Import bookmarks', href: '/bookmarks.html?import=1' }) },
+    start: { card: () => ({ title: '🔖 Bring your bookmarks', text: 'From your browser; folders become tags.', label: 'Import bookmarks', href: '/bookmarks.html?import=1' }) },
     async load() {
       const bookmarks = await api('/api/bookmarks');
       return {

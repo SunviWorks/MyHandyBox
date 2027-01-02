@@ -45,6 +45,10 @@ development tools. It is published under the SunviWorks brand.
 
 On Home, **Pinned** is one list, the most recently changed first.
 
+**One item opened from elsewhere.** A pinned or recent item on Home, or a result of Search everything, opens its page showing just that one
+bookmark, note or to-do. A bar over the list says so: **✕ Show all** (with the number, or **Esc**) brings the rest back, and so does
+searching, filtering or adding something.
+
 ## Handy to know while working
 
 - **Notes:** Preview also draws `<svg>` graphics (with a white backing on the dark themes), Base64 pictures, footnotes, callouts and folding sections. When you import Markdown files, **SVG files are saved as PNG for your safety**: an SVG file can carry scripts, so a note never stores one.
@@ -52,6 +56,9 @@ On Home, **Pinned** is one list, the most recently changed first.
 - **Notes:** one Enter is a new line in Preview. The title and toolbar stay at the top of a long note, **Pin** and **Copy** at the bottom.
 - **Bookmarks:** **Export** saves the ticked bookmarks, or all that are shown when none is ticked, as a file you can give to someone; **Choose what to send** lists every bookmark with each of its values, and you can untick any of them. Secret values are left out unless you tick **Include secret values** (they are then protected by a sharing password, which cannot be your master password). Whoever imports a bookmark you sent only in part keeps their own other values, even with **Update mine**. **Import** shows what would change before it does anything: new bookmarks have a tick each, so you can leave some out; for one that differs from yours you see what differs (a secret's text is never shown) and keep yours, take theirs or add it as a copy; and it says how many values come in empty (for example a password that was not sent). **Delete** removes the ticked ones together, with one **Undo**; **Select** does the same for notes and to-dos.
 - **Your browser's bookmarks:** an empty Bookmarks page has **Bring from your browser**, which says how to get the file and then takes it in; folders become tags, and pages with the same title are all kept.
+- **Tags:** above a list is one line of your most used tags; **＋ N more** opens all of them, with a filter.
+- **Desktop shortcut** (Settings > General > Create desktop shortcut…), with Ctrl+Alt and a letter on Windows: a MyHandyBox window that is already open comes to the front on the page you left it on; otherwise the MyHandyBox app is opened if you installed it from Chrome or Edge, else a new browser window, and MyHandyBox is started first when needed. A MyHandyBox tab behind another tab cannot be seen from outside the browser. On Windows no command window appears (MyHandyBox builds a small program for the shortcut on your computer, in `quiet-start/`; where that is not allowed the shortcut still works, with a command window for a moment). On a Mac the icon is a small app, and on Linux it opens a browser tab.
+- **Changing the port** (Settings > Data & network): what your browser remembered for the old one, such as the theme and recent searches, starts again, and browser favourites and an installed app still point at the old one. Your things are not affected.
 - **Data folder:** when you type another one, you are told whether it holds your data or is new and empty.
 - The browser tab shows how many reminders are due.
 - **☰ > About** shows which folder is running, in amber when it is under Downloads.
@@ -191,6 +198,7 @@ More: [docs/02-secret-management.md](docs/02-secret-management.md) and [docs/04-
 | "Could not start on port 8775" | MyHandyBox may already be running (open <http://127.0.0.1:8775>), or another program uses that port. Stop it with `stop.bat` / `./stop.sh`, or choose another port in **Settings > Data & network**. |
 | The page says it has stopped | Start it again with `start-hidden.bat` / `./start-hidden.sh`. |
 | "... holds port 8775 but does not answer", or the page never loads and starting again only opens it | MyHandyBox is stuck. Stop it with `stop.bat` / `./stop.sh`, then start it again. |
+| A band at the top of the page says `myhandybox.settings.json` could not be read | The file was changed by hand and has a mistake, so MyHandyBox started with the default settings. Your things are not affected. Correct the file (write folders with `/`), or delete it, restart MyHandyBox and answer the first questions again. |
 | Something is wrong after moving the folder to another computer, or you just want a clean start | Stop MyHandyBox, delete the `fast-start` folder and start again. It is prepared again; nothing of yours is in it. |
 | A problem with a file in your data folder | MyHandyBox says which file. Nothing is overwritten; fix the file or restore your backup. |
 
@@ -231,7 +239,7 @@ the port) is in one file in the program folder, so keep that file:
 3. Unzip the new download **to the same place** and give the folder the **same name** as before. If the unzipped folder holds another folder
    with the files in it, use that inner one.
 4. Copy `app/myhandybox.settings.json` from the old folder into the new folder's `app` folder.
-5. Start MyHandyBox as usual, and check the version in **☰ > About**. When all is well, delete the old folder.
+5. Start MyHandyBox with its start file, as in "Start it" above (the desktop icon works again once it has started), and check the version in **☰ > About**. When all is well, delete the old folder.
 
 Because the folder has the same place and name, the desktop icon and *Start when I log in to this computer* keep working. Do not unzip the new
 version over the old folder: files that are no longer used would stay behind, and on a Mac replacing a folder removes what was in it.

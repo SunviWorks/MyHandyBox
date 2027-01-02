@@ -1,7 +1,7 @@
 // MyHandyBox - developed by Aseem Sharma
 // Keyboard shortcut help: press ? (when not typing) or use the ☰ menu. It lists the shortcuts that work everywhere and those
 // of the page you are on. The shortcuts of a feature's pages are the feature's to list (features.js: keys); a new one goes there.
-// Needs common.js and features.js.
+// Needs the shared files (common.js ...) and features.js.
 
 const KEYS_EVERYWHERE = [['Ctrl+K', 'Search everything'], ['?', 'This help'], ['Esc', 'Close a dialog or a menu'], ['Tab / Shift+Tab', 'Move between controls']];
 

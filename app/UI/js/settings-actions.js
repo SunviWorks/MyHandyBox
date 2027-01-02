@@ -3,7 +3,7 @@
 //
 // Things the Settings page DOES, as opposed to values it saves: change the master passphrase (in the Security group), remove
 // the tags nothing carries any more (Tags) and empty the deleted items (Deleted items). All take effect at once, without the
-// page's Save button. Needs common.js.
+// page's Save button. Needs the shared files (common.js ...).
 
 function settingsActions() {
   // ---- master passphrase
@@ -90,12 +90,12 @@ function settingsActions() {
       if (!groups.length) { showToast('Nothing is waiting: there are no deleted items.'); return; }
       const boxes = groups.map(group => h('input', { type: 'checkbox', value: group.kind }));
       const ok = h('button', { class: 'btn danger', value: 'ok', disabled: true }, 'Delete for good');
-      const some = names => names.slice(0, 5).join(', ') + (names.length > 5 ? ` and ${names.length - 5} more` : '');
       const dialog = h('dialog', {}, h('form', { method: 'dialog' },
         h('h3', {}, 'Empty deleted items'),
         h('p', { class: 'muted small' }, 'Choose what to remove. This cannot be undone.'),
-        h('div', { class: 'tag-cleanup' }, groups.map((group, i) => h('label', { class: 'check' }, boxes[i],
-          h('span', {}, h('b', {}, `${group.label} (${group.names.length})`), h('span', { class: 'muted small' }, ' ' + some(group.names)))))),
+        h('div', { class: 'tag-cleanup' }, groups.map((group, i) => h('div', {},          // the names stand beside the tick's label: looking at them ticks nothing
+          h('label', { class: 'check' }, boxes[i], h('b', {}, `${group.label} (${group.names.length})`)),
+          shortList('', group.names)))),
         h('div', { class: 'buttons' }, ok, h('button', { class: 'btn', value: 'cancel' }, 'Cancel'))));
       dialog.dataset.noGuard = '1';
       dialog.addEventListener('change', () => { ok.disabled = !boxes.some(box => box.checked); });
@@ -112,17 +112,18 @@ function settingsActions() {
   // ---- desktop shortcut
   const makeShortcut = h('button', { type: 'button', class: 'btn small', onclick: () => createShortcut() }, 'Create desktop shortcut…');
   const removeShortcut = h('button', { type: 'button', class: 'btn small', hidden: true, onclick: () => dropShortcut() }, 'Remove it');
-  const shortcutNote = h('p', { class: 'muted small' }, `An icon on your desktop that opens ${PRODUCT.name} in a new browser window, starting it first when it is not running.`);
+  const shortcutNote = h('p', { class: 'muted small' }, `An icon on your desktop that opens ${PRODUCT.name}, starting it first when it is not running.`);
+  const frontHint = h('p', { class: 'muted small', hidden: true }, 'A window that is already open comes to the front. Otherwise the installed app is opened, or else a new browser window.');
   const pinHint = h('p', { class: 'muted small', hidden: true }, 'To pin it to the taskbar: right-click the desktop icon, choose “Show more options”, then “Pin to taskbar”.');
   const moveHint = h('p', { class: 'warn-text', hidden: true });
   const shortcutState = h('p', { class: 'small', id: 'shortcut-state', role: 'status' });
   const shortcutRow = h('div', { class: 'setting setting-action' }, h('b', {}, 'Desktop shortcut'), h('span', { class: 'setting-where' }, 'This computer'),
-    h('span', { class: 'setting-buttons' }, makeShortcut, removeShortcut), moveHint, shortcutState, shortcutNote, pinHint);
+    h('span', { class: 'setting-buttons' }, makeShortcut, removeShortcut), moveHint, shortcutState, shortcutNote, frontHint, pinHint);
   let shortcut = { exists: false, key: '', keysWork: false };
   const readShortcut = async () => {
     shortcut = await api('/api/shortcut');
     removeShortcut.hidden = !shortcut.exists;
-    pinHint.hidden = !shortcut.keysWork;          // Windows
+    pinHint.hidden = frontHint.hidden = !shortcut.keysWork;          // Windows
     moveHint.hidden = !shortcut.inDownloads;
     moveHint.textContent = `${PRODUCT.name} is running from your Downloads folder, which people often clear out. Stop it, move its folder to ${shortcut.moveTo}, start it there, then make the desktop icon again.`;
     makeShortcut.textContent = shortcut.exists ? 'Change shortcut…' : 'Create desktop shortcut…';

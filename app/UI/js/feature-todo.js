@@ -6,7 +6,7 @@ registerFeature({
   id: 'todo',
   icons: { 'To-Do': '✅' },
   search: {
-    order: 4.5, label: 'To-Do', noun: 'to-do', icon: '✅', kinds: ['To-Do'],
+    label: 'To-Do', noun: 'to-do', icon: '✅', kinds: ['To-Do'],
     async load() {
       return (await api('/api/todo')).filter(item => !item.done).map(item => ({ kind: 'To-Do', name: item.text, tags: item.tags, pinned: item.pinned, pin: pinned => api('/api/todo/pin', { id: item.id, pinned }), createdAt: item.createdAt, updatedAt: item.updatedAt, text: [item.text, ...(item.tags ?? [])].join(' ').toLowerCase(), url: `/todo.html?item=${item.id}` }));
     },
@@ -16,7 +16,8 @@ registerFeature({
   home: {
     actions: [{ label: '＋ New to-do', href: '/todo.html?new=1' }],
     box: { id: 'due', title: '✅ To-Do', empty: 'Nothing to do yet.', order: 0 },
-    start: { order: 4, card: () => ({ title: '⏰ Add a to-do', text: 'With a reminder, so you do not forget.', label: 'Add a to-do', href: '/todo.html?new=1' }) },
+    pinOrder: 5,
+    start: { card: () => ({ title: '⏰ Add a to-do', text: 'With a reminder, so you do not forget.', label: 'Add a to-do', href: '/todo.html?new=1' }) },
     async load() {
       const items = await api('/api/todo');
       const now = new Date();

@@ -2,7 +2,7 @@
 // The registry of the features of this product (server/Feature.cs, server/Features.cs). The server puts this file on every page,
 // then js/feature-<id>.js of every feature the product has. Each of those tells the SHARED parts what the feature adds to them:
 //
-//   icons   { Kind: '🔖' }                            the icon of a kind of thing (typeIcon in common.js)
+//   icons   { Kind: '🔖' }                            the icon of a kind of thing (typeIcon in lists.js)
 //   search  { order, label, noun, icon, kinds, (tags: false when its items carry none)        what the search (Ctrl+K) offers: a chip, and things to find. load() gives every
 //             load(), query(text) }                    thing at once ({ kind, name, text, url, link? }), query(text) asks the server
 //   home    { actions, box, pinOrder, load(),         what Home shows: buttons, a box, items for Pinned, a "Get started" card
@@ -39,7 +39,7 @@ const itemActions = (type, id, name, data = {}) => featureParts('itemAction')
 
 const FEATURES = [];
 const TYPE_ICONS = { Secret: '🔒' };          // a secret can be part of other things too: the lock is everyone's
-const KEY_SEARCH = [['/', 'Go to the search box'], ['Esc', 'Clear the search box']];
+const KEY_SEARCH = [['/', 'Go to the search box'], ['Esc', 'Clear the search box, or show the whole list again']];
 const keyNew = what => ['Alt+N', `New ${what}`];
 
 // "a bookmark or note": the names of what the search finds, for texts that say what can be searched or pinned.

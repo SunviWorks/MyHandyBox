@@ -135,7 +135,11 @@ static class Setup
         if (!body.TryGetProperty("desktopShortcut", out var wanted) || wanted.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return;
         var shortcut = DesktopShortcut.ForThisComputer();
         if (wanted.GetBoolean() == shortcut.Exists) return;
-        if (wanted.GetBoolean()) shortcut.Create("");
+        if (wanted.GetBoolean())
+        {
+            shortcut.Create("");
+            QuietStart.LookAfter(shortcut);          // Windows: its own windowless program, built meanwhile
+        }
         else shortcut.Remove();
     }
 

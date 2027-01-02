@@ -2,7 +2,7 @@
 // First script of every page. Who this product is (the server fills it into <meta> tags, see Product.cs), the theme, and
 // how keys are named: pages write them as on Windows ("Ctrl+K", "Alt+N") and keyName() turns them into the Mac's (⌘K, ⌥N).
 // The theme is light, dark, purple, orange, midnight blue, or whatever the computer uses. Loaded in <head>, so a page never flashes the wrong one; the choice is kept in
-// this browser. The colours themselves are in app.css (light-dark). Chosen from the ☰ menu (common.js).
+// this browser. The colours themselves are in app.css (light-dark). Chosen from the ☰ menu (app-menu.js).
 
 // PRODUCT.name is for people (titles, messages); PRODUCT.slug is for names (storage keys). PRODUCT.key('theme') is this product's own
 // browser-storage key, so two products opened on the same address (another port) never share a setting.

@@ -9,6 +9,7 @@ let todos = [];
 let targets = new Map();
 let doneOpen = false;
 let wanted = null;                    // the item a link from Home or the search asked for
+let onlyOne = null;                   // and the list showing only that one (lists.js)
 let loadNumber = 0;                   // an older, slower answer must not replace a newer one
 let selecting = false;                // several at once: the box of a row then ticks it for Delete, not as done
 const picked = new Set();
@@ -89,8 +90,9 @@ function render() {
   tagPicker.update(tagCounts(todos.map(item => ({ tags: item.tags ?? [] }))), activeTag);
   const query = splitSearch($('todo-search').value), words = searchWords(query.text);
   const searching = words.length > 0 || query.dates.length > 0;
-  const listed = todos.filter(item => (!activeTag || item.tags?.includes(activeTag))
+  let listed = todos.filter(item => (!activeTag || item.tags?.includes(activeTag))
     && dateMatches(item, query.dates, '', now) && matchesSearch({ name: item.text, tags: item.tags }, words));
+  if (onlyOne) listed = onlyOne(listed, todos, [$('todo-search').value, activeTag]);
   for (const id of picked) if (!listed.some(item => item.id === id)) picked.delete(id);      // what is ticked is what is shown
   updateSelection();
   $('todo-count').textContent = searching ? `${listed.length} of ${todos.length}` : '';
@@ -170,6 +172,7 @@ setInterval(() => { if (!$('todo-list').contains(document.activeElement)) render
 
 (async () => {
   wanted = takeQuery('item');
+  if (wanted) onlyOne = onlyOneView($('todo-list'), render, { id: wanted, search: $('todo-search'), nameOf: item => item.text });
   const fresh = takeQuery('new');
   knownTags = await api('/api/tags').catch(() => []);      // silent-ok: without suggestions, tags can still be typed
   freshTagBox();

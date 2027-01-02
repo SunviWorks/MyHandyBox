@@ -1,5 +1,5 @@
 // MyHandyBox - developed by Aseem Sharma
-// Quick Notes page. Needs common.js and markdown.js.
+// Quick Notes page. Needs the shared files (common.js ...) and markdown.js.
 //
 // The note saves itself a moment after every change (no Save button). A new note is only created on the server when
 // there is something to keep: its first text, or its first picture. Pictures are pasted (Ctrl/Cmd+V), dropped or picked;
@@ -53,11 +53,12 @@ let programmatic = false;      // true while our own code edits the text (toolba
 
 // ---------- the list ----------
 
+let onlyOne = null;            // ?note=: the one note picked elsewhere (lists.js)
 let listRequest = 0;           // number of the newest list request: an older, slower answer must not replace a newer one
 let openRequest = 0;           // number of the newest note asked for (or started): a slower answer for an earlier choice is dropped
 let revealOpenNote = false;    // a note was just opened: the list, once drawn, brings it into view (never while the person is only searching)
 let noNotesAtAll = null;       // null until the list has been asked for; then true when there is not a single note (only judged when no search or filter is on)
-const tagPicker = tagFilter(tagChips, { onPick: tag => { activeTag = tag === activeTag ? '' : tag; refreshList(); } });      // the tag area of the left pane (common.js)
+const tagPicker = tagFilter(tagChips, { onPick: tag => { activeTag = tag === activeTag ? '' : tag; refreshList(); } });      // the tag area of the left pane (tags.js)
 
 // The list again because what is asked of it changed. A failure is said in the list: rows of an earlier search would pass for its result.
 function refreshList(inSteps = false) {
@@ -86,7 +87,8 @@ async function loadList(inSteps = false) {
   // The tag chips are the tags of the notes the search found; picking one narrows the list to it.
   if (activeTag && !found.some(n => n.tags.includes(activeTag))) activeTag = '';
   tagPicker.update(tagCounts(found), activeTag);
-  const notes = activeTag ? found.filter(n => n.tags.includes(activeTag)) : found;
+  let notes = activeTag ? found.filter(n => n.tags.includes(activeTag)) : found;
+  if (onlyOne) notes = onlyOne(notes, found, [searchBox.value, whenBox.value, activeTag, picturesChip.classList.contains('on')]);
   listed = notes;
   for (const id of picked) if (!notes.some(n => n.id === id)) picked.delete(id);      // only what is in the list can be acted on
   updateSelection();
@@ -270,10 +272,11 @@ function showEditor() {
   editorBox.replaceChildren(
     // One sticky header: Title, Tags and the toolbar stay in view while a long note scrolls.
     h('div', { class: 'note-head' },
-      // the line above the title: the find box (when asked for) on its left, what a note does not protect beside it
-      h('div', { class: 'note-line' }, findRow(),
+      // the line above the title: what a note does not protect on its left, the find box on its right (above Tags, so it is not taken for the title)
+      h('div', { class: 'note-line' },
         h('span', { class: 'note-secrets', title: 'Notes and pictures are not stored encrypted.' + (secretPlaces().length ? ` Keep passwords and secrets in ${secretPlaces().join(' or ')}.` : '') },
-          source.footer ?? 'Not encrypted: keep secrets out of notes.')),
+          source.footer ?? 'Not encrypted: keep secrets out of notes.'),
+        findRow()),
       h('div', { class: 'note-top' },
         h('div', { class: 'note-title' }, ui.name),
         ui.tags.element),
@@ -310,7 +313,7 @@ function setFull(on) {
 }
 const toggleFull = () => setFull(!isFull());
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && isFull() && !document.querySelector('dialog[open]')) setFull(false);       // an open dialog takes the Esc first
+  if (event.key === 'Escape' && isFull() && !document.querySelector('dialog[open]')) { event.preventDefault(); setFull(false); }       // an open dialog takes the Esc first
 });
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && isFull()) setFull(false); });   // the browser's own Esc
 
@@ -922,7 +925,7 @@ function textKeys(event) {
 
 document.getElementById('new-button').addEventListener('click', startNote);
 
-// Keyboard (common.js searchShortcuts): / = search, Alt+N = new note, Esc in the search box clears it. In the search box Down goes into the list;
+// Keyboard (lists.js searchShortcuts): / = search, Alt+N = new note, Esc in the search box clears it. In the search box Down goes into the list;
 // in the list Up / Down move through it.
 // Ctrl+S (⌘S) saves from anywhere in the editor, not only from the text: elsewhere the browser would offer to save the web page.
 document.addEventListener('keydown', event => {
@@ -956,6 +959,7 @@ window.appFlush = flush;           // the page that shows this one saves a pendi
   const asked = EMBED ? null : takeQuery('note');
   takeQuery('new');
   if (asked) {
+    onlyOne = onlyOneView(listBox, () => refreshList(), { id: asked, search: searchBox, nameOf: n => n.name || 'Untitled' });
     try { await openNote(asked); return; }
     catch (error) { showError(`Could not open that note: ${error.message}`); }
   }

@@ -7,7 +7,7 @@ registerFeature({
   // notes are searched by the server: it is the one that reads their text
   linkable: { type: 'note', load: async () => (await api('/api/notes')).map(n => ({ id: n.id, name: n.name, kind: 'Note', url: `/notes.html?note=${n.id}` })) },
   search: {
-    order: 4, label: 'Notes', noun: 'note', icon: '📝', kinds: ['Note'],
+    label: 'Notes', noun: 'note', icon: '📝', kinds: ['Note'],
     load: async () => [],
     query: async text => (await api(`/api/notes?q=${encodeURIComponent(text)}`)).map(n => ({ kind: 'Note', name: n.name, tags: n.tags, pinned: n.pinned, pin: pinned => api('/api/notes/pin', { id: n.id, pinned }), createdAt: n.createdAt, updatedAt: n.updatedAt, close: n.close, details: [['Text', n.snippet]], url: `/notes.html?note=${n.id}` })),
   },
@@ -15,7 +15,7 @@ registerFeature({
     actions: [{ label: '＋ New note', href: '/notes.html?new=1' }],
     pinOrder: 4,
     box: { id: 'notes', title: '📝 Recent notes', empty: 'No notes yet.', order: 2 },
-    start: { order: 3, card: () => ({ title: '📝 Write a note', text: 'Text and screenshots; it saves itself.', label: 'Write a note', href: '/notes.html?new=1' }) },
+    start: { card: () => ({ title: '📝 Write a note', text: 'Text and screenshots; it saves itself.', label: 'Write a note', href: '/notes.html?new=1' }) },
     async load() {
       const notes = await api('/api/notes');
       const changed = note => note.updatedAt ?? note.createdAt ?? '';

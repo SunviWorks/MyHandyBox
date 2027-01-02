@@ -1,7 +1,7 @@
 // MyHandyBox - developed by Aseem Sharma
 // The Home page: what you pinned, ran, wrote and opened lately, and under it things to start with. It names no feature: each one
 // says what it adds (features.js: home): buttons, items for Pinned, a box of its own, a "Get started" card.
-// Needs common.js, features.js, quick-search.js and the files of the features.
+// Needs the shared files (common.js ...), features.js, quick-search.js and the files of the features.
 
 const byId = id => document.getElementById(id);
 
@@ -60,8 +60,7 @@ async function showHome() {
   const limit = info.homeItems;
 
   byId('get-started').hidden = false;
-  byId('get-started-cards').replaceChildren(...features.map((feature, i) => ({ start: feature.home.start, data: loaded[i] })).filter(item => item.start)
-    .sort((a, b) => (a.start.order ?? 1e6) - (b.start.order ?? 1e6)).map(item => startCard(item.start.card(item.data))));
+  byId('get-started-cards').replaceChildren(...features.map(feature => feature.home.start).filter(Boolean).map(start => startCard(start.card())));
   const nothing = loaded.every(result => !result.count);
   byId('home-lists').hidden = nothing;
   if (nothing) return;
@@ -72,17 +71,8 @@ async function showHome() {
   features.forEach((feature, i) => { if (feature.home.box) fill(`home-${feature.home.box.id}`, (loaded[i].rows ?? []).map(boxRow), feature.home.box.empty, limit); });
 }
 
-// A card of "Get started": a link, or a button that does something (and says so when it cannot).
-function startCard(card) {
-  const action = card.run
-    ? h('button', { id: card.id, class: 'btn small', type: 'button', onclick: async event => {
-      const button = event.currentTarget;
-      button.disabled = true;
-      try { await card.run(); } catch (error) { button.disabled = false; showError(error.message); }
-    } }, card.label)
-    : h('a', { class: 'btn small', href: card.href }, card.label);
-  return h('div', { class: 'card' }, h('h3', {}, card.title), h('p', { class: 'muted small' }, card.text), action);
-}
+// A card of "Get started".
+const startCard = card => h('div', { class: 'card' }, h('h3', {}, card.title), h('p', { class: 'muted small' }, card.text), h('a', { class: 'btn small', href: card.href }, card.label));
 
 byId('home-search').addEventListener('click', () => openQuickSearch());
 

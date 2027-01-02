@@ -12,8 +12,10 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 using System.Text;
 
-sealed class DesktopShortcut(HostOs os, string folder, string projectDir)
+sealed class DesktopShortcut(HostOs os, string folder, string projectDir, Func<ProcessStartInfo, bool>? run = null)
 {
+    public const string QuietFolder = "quiet-start", QuietName = "ShortcutStart.exe";
+
     public static DesktopShortcut ForThisComputer()
     {
         var chosen = Product.Env("DESKTOP_DIR");
@@ -23,7 +25,60 @@ sealed class DesktopShortcut(HostOs os, string folder, string projectDir)
 
     string ShortcutFile => Path.Combine(folder, os switch { HostOs.Windows => $"{Product.Name}.lnk", HostOs.Mac => $"{Product.Name}.command", _ => $"{Product.Name}.desktop" });
 
-    public bool Exists => File.Exists(ShortcutFile);
+    // A Mac gets a small app, so that no Terminal window opens; the script file above is what it gets when that cannot be made.
+    string MacApp => Path.Combine(folder, $"{Product.Name}.app");
+
+    public bool Exists => File.Exists(ShortcutFile) || (os == HostOs.Mac && Directory.Exists(MacApp));
+
+    // Windows: the windowless copy when it has been built (see QuietStart), else start.bat in a minimised command window.
+    string Quiet => Path.Combine(projectDir, QuietFolder, QuietName);
+
+    (string Target, string Arguments) WindowsStart(string script) => File.Exists(Quiet)
+        ? (Quiet, $"--shortcut \"{(projectDir.EndsWith('\\') ? projectDir + "\\" : projectDir)}\"")
+        : (Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "cmd.exe"), $"/c \"\"{script}\" window\"");
+
+    // Windows: is there a shortcut that starts THIS folder (through start.bat or the windowless copy)? One of another copy of
+    // the app is not this one's to look after.
+    public bool Ours
+    {
+        get
+        {
+            if (os != HostOs.Windows || !OperatingSystem.IsWindows()) return false;
+            try
+            {
+                lock (OneAtATime) return Exists && StartsHere(ShellLink.Read(ShortcutFile));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or COMException or ArgumentException)
+            {
+                Console.WriteLine($"  [warn] Could not read the desktop shortcut: {ex.Message}");
+                return false;
+            }
+        }
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    bool StartsHere((string Target, string Arguments, string Key, string Icon) made) => made.Target.Equals(Quiet, StringComparison.OrdinalIgnoreCase)
+        || made.Arguments.Contains($"\"{Path.Combine(projectDir, "start.bat")}\"", StringComparison.OrdinalIgnoreCase);
+
+    // At a start: a shortcut of this folder is pointed at what it should run now. One of another folder is left alone, and
+    // nothing here may stop a start.
+    public void Repair()
+    {
+        if (os != HostOs.Windows || !OperatingSystem.IsWindows()) return;
+        try
+        {
+            lock (OneAtATime)
+            {
+                if (!Exists) return;
+                var made = ShellLink.Read(ShortcutFile);
+                if (!StartsHere(made)) return;
+                var (target, arguments) = WindowsStart(Path.Combine(projectDir, "start.bat"));
+                if (made.Target.Equals(target, StringComparison.OrdinalIgnoreCase) && made.Arguments == arguments) return;
+                ShellLink.Write(ShortcutFile, target, arguments, projectDir, made.Key, Icon("app.ico"));
+            }
+        }
+        catch (Exception ex) { Console.WriteLine($"  [warn] Could not look after the desktop shortcut: {ex.Message}"); }
+    }
 
     // The page can ask for the shortcut while another request changes it, and Windows refuses to delete a file being read.
     static readonly Lock OneAtATime = new();
@@ -56,7 +111,14 @@ sealed class DesktopShortcut(HostOs os, string folder, string projectDir)
             if (os == HostOs.Windows)
             {
                 if (!OperatingSystem.IsWindows()) throw new ArgumentException("A Windows shortcut can only be made on Windows.");
-                lock (OneAtATime) ShellLink.Write(ShortcutFile, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "cmd.exe"), $"/c \"\"{script}\" window\"", projectDir, key, Icon("app.ico"));
+                var (target, arguments) = WindowsStart(script);
+                lock (OneAtATime) ShellLink.Write(ShortcutFile, target, arguments, projectDir, key, Icon("app.ico"));
+                return;
+            }
+            if (os == HostOs.Mac && MakeMacApp())
+            {
+                File.Delete(ShortcutFile);                  // the script file an earlier version made
+                if (OperatingSystem.IsMacOS()) SetMacIcon(MacApp);
                 return;
             }
             var quoted = "'" + script.Replace("'", "'\\''") + "'";
@@ -64,7 +126,7 @@ sealed class DesktopShortcut(HostOs os, string folder, string projectDir)
                 ? $"#!/bin/bash\n# {Product.Name}. Written by {Product.Name} (Settings).\nexport {Product.EnvPrefix}WINDOW=1\nexec /bin/bash {quoted}\n"
                 : $"[Desktop Entry]\nType=Application\nName={Product.Name}\nExec=env {Product.EnvPrefix}WINDOW=1 bash \"{script}\"\nIcon={Icon("app.png")}\nTerminal=false\n");
             if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(ShortcutFile, File.GetUnixFileMode(ShortcutFile) | UnixFileMode.UserExecute);
-            if (os == HostOs.Mac && OperatingSystem.IsMacOS()) SetMacIcon();
+            if (os == HostOs.Mac && OperatingSystem.IsMacOS()) SetMacIcon(ShortcutFile);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or COMException)
         {
@@ -73,6 +135,30 @@ sealed class DesktopShortcut(HostOs os, string folder, string projectDir)
     }
 
     string Icon(string name) => Path.Combine(projectDir, "app", "icons", name);
+
+    // An app made by the system's own tool: it runs start-hidden.sh out of sight and shows its message when that fails.
+    // An app is started with a bare PATH, so the one MyHandyBox runs with (which found .NET) is written into it.
+    bool MakeMacApp()
+    {
+        static string Shell(string text) => "'" + text.Replace("'", "'\\''") + "'";
+        var path = Environment.GetEnvironmentVariable("PATH") ?? "/usr/bin:/bin";
+        var dotnet = Environment.GetEnvironmentVariable("DOTNET_ROOT");
+        var command = $"export PATH={Shell(path)}; " + (string.IsNullOrEmpty(dotnet) ? "" : $"export DOTNET_ROOT={Shell(dotnet)}; ")
+            + $"export {Product.EnvPrefix}WINDOW=1; /bin/bash {Shell(Path.Combine(projectDir, "start-hidden.sh"))} 1>&2";
+        var start = new ProcessStartInfo("osacompile");
+        foreach (var argument in new[] { "-o", MacApp, "-e", $"do shell script \"{command.Replace("\\", "\\\\").Replace("\"", "\\\"")}\"" })
+            start.ArgumentList.Add(argument);
+        try
+        {
+            if ((run ?? QuietStart.Run)(start) && Directory.Exists(MacApp)) return true;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            Console.WriteLine($"  [warn] The shortcut app could not be made: {ex.Message}");
+        }
+        if (Directory.Exists(MacApp)) Directory.Delete(MacApp, recursive: true);      // half made
+        return false;
+    }
 
     // A Mac keeps a file's own icon beside its contents; a tool of the system sets it. Without it the shortcut still works.
     public static ProcessStartInfo MacIconCommand(string icon, string file)
@@ -84,11 +170,11 @@ sealed class DesktopShortcut(HostOs os, string folder, string projectDir)
         return start;
     }
 
-    void SetMacIcon()
+    void SetMacIcon(string file)
     {
         try
         {
-            using var running = Process.Start(MacIconCommand(Icon("app.png"), ShortcutFile))!;
+            using var running = Process.Start(MacIconCommand(Icon("app.png"), file))!;
             if (!running.WaitForExit(10_000) || running.ExitCode != 0) Console.WriteLine("  [warn] The shortcut was made, but its icon could not be set.");
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
@@ -99,7 +185,14 @@ sealed class DesktopShortcut(HostOs os, string folder, string projectDir)
 
     public void Remove()
     {
-        try { lock (OneAtATime) { if (Exists) File.Delete(ShortcutFile); } }
+        try
+        {
+            lock (OneAtATime)
+            {
+                if (File.Exists(ShortcutFile)) File.Delete(ShortcutFile);
+                if (os == HostOs.Mac && Directory.Exists(MacApp)) Directory.Delete(MacApp, recursive: true);
+            }
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             throw new ArgumentException($"Could not remove the shortcut. Delete {ShortcutFile} yourself. ({ex.Message})");

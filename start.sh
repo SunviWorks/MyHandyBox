@@ -16,6 +16,12 @@ open_page() {
 if bash ../stop.sh --check; then
   URL="$(sed -n 1p myhandybox.run 2>/dev/null | tr -d '\r')"
   echo "MyHandyBox is already running."
+  # On a Mac the desktop shortcut asks the running program to show the page: it opens the app installed from MyHandyBox's
+  # address when there is one (which brings its window forward). Should it not manage, the address is opened as below.
+  if [ "$MYHANDYBOX_WINDOW" = "1" ] && [ "$MYHANDYBOX_NO_BROWSER" != "1" ] && [ "$(uname -s)" = "Darwin" ]; then
+    EXE="$(sed -n 2p myhandybox.run 2>/dev/null | tr -d '\r')"
+    case "$URL" in http://*) [ -x "$EXE" ] && "$EXE" --window "$URL" && exit 0 ;; esac
+  fi
   # the desktop shortcut: the page is told so (Home then follows the "quick start" setting)
   case "$MYHANDYBOX_WINDOW,$URL" in 1,http://*) URL="${URL%/}/?quick=1" ;; esac
   case "$URL" in

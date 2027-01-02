@@ -1,5 +1,5 @@
 // MyHandyBox - developed by Aseem Sharma
-// Quick Notes: import existing Markdown files. Needs common.js and notes.js (api, token, loadList, openNote, showToast).
+// Quick Notes: import existing Markdown files. Needs the shared files (common.js ...) and notes.js (api, token, loadList, openNote, showToast).
 //
 //   "Import .md files"  pick one or more files (pick pictures with them and they are matched by name)
 //   "Import folder"     pick a folder: every .md / .markdown file in it (and below) becomes a note, and the pictures they refer to

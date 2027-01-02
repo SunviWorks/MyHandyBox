@@ -8,7 +8,7 @@
 // Coming back to the window reads everything again: what was renamed or deleted in another tab is not offered as it was.
 // Order and matching: search-core.js. What the page holds is shown at once; what a server search adds joins when it arrives,
 // and rows never belong to other words than those in the box, so Enter cannot open something from an earlier search.
-// Needs common.js, features.js, text-match.js and search-core.js.
+// Needs the shared files (common.js ...), features.js, text-match.js and search-core.js.
 
 const QUICK_SEARCH_LIMIT = 12;                                  // shown at first
 const QUICK_SEARCH_MORE = 50;                                   // and added by "Show more"
@@ -141,7 +141,7 @@ async function openQuickSearch() {
     search();
     picked = thing.url;
     render();
-    document.dispatchEvent(new CustomEvent('pinned-changed', { detail: { url: thing.url, pinned: thing.pinned } }));      // (common.js onPinned)
+    document.dispatchEvent(new CustomEvent('pinned-changed', { detail: { url: thing.url, pinned: thing.pinned } }));      // (lists.js onPinned)
   }
 
   // ---- the menu of one result
@@ -365,9 +365,21 @@ async function openQuickSearch() {
   await search();                                                   // for what was typed before the lists arrived, or the recently opened
 }
 
-if (window.self === window.top)                                     // not in an editor shown inside another page
+// The desktop shortcut brought this window up (it left a note: server/Summon.cs): "open search on a quick start" applies
+// to a window that was already open too. Asked when the page opens and when its window gets the focus.
+async function openSearchIfSummoned() {
+  let answer;
+  try { answer = await api('/api/summoned', {}); }
+  catch { return; }             // silent-ok: nobody asked for anything; a stopped product is said at the next real action
+  if (answer.search) openQuickSearch();
+}
+
+if (window.self === window.top) {                                   // not in an editor shown inside another page
   document.addEventListener('keydown', event => {
     if (event.defaultPrevented || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k') return;
     event.preventDefault();                                         // not the browser's own search box
     openQuickSearch();
   });
+  window.addEventListener('focus', openSearchIfSummoned);
+  openSearchIfSummoned();
+}

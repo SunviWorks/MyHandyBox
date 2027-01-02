@@ -22,19 +22,20 @@ static partial class DataMetadata
     public static int HomeItems => Math.Min(ReadNumber("homeItems", DefaultHomeItems), MaxHomeItems);
 
     // Which port to use, in this order: "port" in <data>/metadata.json, "port" in myhandybox.settings.json, 8775.
-    // A "port" that is there but not a whole number from 1024 to 65535 is an ArgumentException naming the file.
+    // In metadata.json, a "port" that is there but not a whole number from 1024 to 65535 is an ArgumentException naming the file.
+    // The settings file never stops a start: what cannot be used in it is left out, and AppSettings.Load says so.
     public static int ResolvePort(out string source)
     {
         var fromData = Paths.DataDirChosen ? ReadPort(Paths.MetadataFile) : null;
         if (fromData != null) { source = "metadata.json in your data folder"; return fromData.Value; }
-        var fromSettings = ReadPort(Paths.SettingsFile);
+        var fromSettings = SettingsPort();
         if (fromSettings != null) { source = Product.SettingsFileName; return fromSettings.Value; }
         source = "default";
         return DefaultPort;
     }
 
     // The port a start with this data folder would use (the same order as ResolvePort).
-    public static int ResolvePortFor(string folder) => ReadPort(Path.Combine(folder, "metadata.json")) ?? ReadPort(Paths.SettingsFile) ?? DefaultPort;
+    public static int ResolvePortFor(string folder) => ReadPort(Path.Combine(folder, "metadata.json")) ?? SettingsPort() ?? DefaultPort;
 
     // Sets the given keys in metadata.json and keeps every other one.
     public static void Save(IReadOnlyDictionary<string, JsonNode> values)
@@ -48,6 +49,19 @@ static partial class DataMetadata
         foreach (var (key, value) in values) root[key] = value.DeepClone();
         try { DataFile.WriteAllText(Paths.MetadataFile, root.ToJsonString(Json.Pretty)); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { throw new ArgumentException($"Could not save {Paths.MetadataFile}: {ex.Message}"); }
+    }
+
+    // What is wrong with "port" in the settings file, or null. (A file that cannot be read at all is AppSettings.Load's to say.)
+    public static string? SettingsPortProblem()
+    {
+        try { ReadPort(Paths.SettingsFile); return null; }
+        catch (ArgumentException ex) { return ex.Message; }
+    }
+
+    static int? SettingsPort()
+    {
+        try { return ReadPort(Paths.SettingsFile); }
+        catch (ArgumentException) { return null; }      // silent-ok: AppSettings.Load has said it, on the console and to the pages
     }
 
     // null (use the next source) when the file is missing, or has no "port", or the "port" is null or empty: all normal.

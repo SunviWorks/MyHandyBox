@@ -244,7 +244,7 @@ async function editBookmark(options = {}) {
     }
   });
 
-  dialog.dataset.confirmDiscard = '1';                  // closing it with something typed or changed asks first (common.js)
+  dialog.dataset.confirmDiscard = '1';                  // closing it with something typed or changed asks first (dialogs.js)
   document.body.append(dialog);
   const closed = openDialog(dialog);
   (start ? editors[0].value : name).focus();

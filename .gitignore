@@ -8,6 +8,10 @@ logs/
 # Fast start: the program as built on this computer
 fast-start/
 
+# The desktop shortcut's own build (Windows), and the note it leaves for the page
+quiet-start/
+*.summoned
+
 # Local, per-machine files (never share)
 myhandybox.pid
 myhandybox.run

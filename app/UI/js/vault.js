@@ -1,7 +1,7 @@
 // MyHandyBox - developed by Aseem Sharma
 // The master passphrase: the header button, the unlock dialog, and a helper that
 // asks for the passphrase when an action turns out to need it.
-// Needs common.js. Pages that use it must have <button id="vault-button">.
+// Needs the shared files (common.js ...). Pages that use it must have <button id="vault-button">.
 
 let vault = { exists: false, unlocked: false };
 let onVaultChange = () => {};

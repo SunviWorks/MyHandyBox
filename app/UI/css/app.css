@@ -72,6 +72,7 @@ h1, h2, h3 { margin: 0; }
 .brand-mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--blue-solid); color: #fff; font-weight: 800; }
 .topbar .spacer { flex: 1; }
 .topbar .search { flex: 0 1 370px; width: 370px; max-width: 35vw; min-width: min(170px, 28vw); }
+.topbar .search, .topbar .search::placeholder { text-overflow: ellipsis; }         /* a hint with no room even when short ends in "…", not mid-word */
 .topbar .btn { white-space: nowrap; flex: none; }
 .topbar .menu-btn { width: var(--box-h); height: var(--box-h); }
 .topbar .brand { flex: none; }
@@ -202,11 +203,15 @@ label.radio input { width: auto; }
 .tag-input { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 3px 8px; border: 1px solid var(--line-b); border-radius: 8px; background: var(--card); }
 .tag-input input { border: 0; flex: 1; min-width: 140px; height: 28px; padding: 4px; outline: none; }
 .tag-chips { display: contents; }
+/* A tag can be any length, with no space to break at: it wraps inside what holds it, and never pushes it wider. */
+.badge.tag, .chip, .bm-group > summary { max-width: 100%; overflow-wrap: anywhere; }
 .badge.tag .x { border: 0; background: none; padding: 0 0 0 5px; color: var(--muted); font-size: 13px; line-height: 1; }
 .badge.tag .x:hover { color: var(--write); }
 .page-head .btn.primary { white-space: nowrap; }
 
 dialog .notice { margin: 0; padding: 8px 12px; background: light-dark(#fff7e0, #4c4121); border-radius: 8px; font-size: 13px; color: light-dark(#7a5a00, #f4d47b); }
+dialog div.notice { display: grid; gap: 6px; }
+dialog .notice .pick-list { color: var(--text); background: var(--card); }          /* a list inside a warning reads as a list */
 
 details.docs summary, details.editor summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--blue); }
 .editor textarea { min-height: 340px; width: 100%; font: 13px/1.5 ui-monospace, Consolas, monospace; tab-size: 4; white-space: pre; overflow: auto; }
@@ -243,16 +248,16 @@ dialog h3 { padding-right: 30px; }      /* keep long titles clear of the close i
 .copy-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
 
 .used summary { cursor: pointer; color: var(--blue); white-space: nowrap; }
-.used ul { margin: 6px 0 0; padding-left: 16px; word-break: break-word; }
+.used ul { margin: 6px 0 0; padding-left: 16px; word-break: break-word; max-height: 150px; overflow: auto; }
 
 
 /* ---- date buttons (date-view.js) and the line above a table ---- */
 .date-bar { display: inline-flex; align-items: center; gap: 4px; }
 .date-bar .btn.on { background: var(--blue-solid); border-color: var(--blue-solid); color: #fff; }
 
-/* ---- result boxes: start at 70% of the maximum height, drag the corner grip to resize (common.js makeResizable) ---- */
+/* ---- result boxes: start at 70% of the maximum height, drag the corner grip to resize (controls.js makeResizable) ---- */
 
-/* ---- icon buttons (common.js iconButton) ---- */
+/* ---- icon buttons (controls.js iconButton) ---- */
 .icon-btn.danger:hover { color: var(--write); border-color: light-dark(#efb3ac, #60342e); background: var(--write-bg); }
 
 /* a text icon (e.g. "Aa" for Rename) is bold so it is as easy to see as the picture icons; .wide fits two symbols */
@@ -379,7 +384,7 @@ dialog .pick-value { padding-left: 58px; font-weight: 400; white-space: nowrap; 
 .transfer .buttons > .error-text:empty { min-height: 0; margin-bottom: -10px; }
 .pick-scroll > p { padding: 0 10px; }
 .pick-list.new .pick-scroll, .pick-list.differ .pick-scroll { max-height: 320px; }      /* little else in that pop-up */
-/* a list that could be long, said in one line (shortList in common.js); opened, it scrolls by itself */
+/* a list that could be long, said in one line (shortList in dialogs.js); opened, it scrolls by itself */
 .short-list { display: grid; gap: 4px; overflow-wrap: anywhere; }
 .short-list p { margin: 0; }
 .short-list .pick-scroll { max-height: 130px; }
@@ -392,7 +397,7 @@ dialog .pick-scroll .transfer-row select { width: 13em; flex: none; }           
 .pick-passwords { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
 @media (max-width: 560px) { .bm-row-line .bm-row-label { flex-basis: 100%; } .bm-fields.solo .bm-row-label { display: none; } }
 
-/* ---- toast (common.js showToast) ---- */
+/* ---- toast (dialogs.js showToast) ---- */
 .toast { position: fixed; left: 50%; bottom: calc(24px + var(--bottom-bar, 0px)); transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: 14px; max-width: min(640px, 92vw);
   padding: 10px 16px; background: #1c2533; color: #fff; border-radius: 10px; box-shadow: 0 6px 24px #0004; font-size: 14px; }
 .toast-action { border: 0; background: transparent; color: #8fb4ff; font-weight: 700; cursor: pointer; font-size: 14px; }
@@ -462,6 +467,11 @@ body:has(.bm-toolbar .select-bar:not([hidden]), .todo-page .select-bar:not([hidd
 #tag-chips .tag-scroll { display: flex; flex-wrap: wrap; gap: 6px; max-height: 132px; overflow-y: auto; padding: 2px; }
 #tag-chips input[type=search] { width: 100%; margin-bottom: 6px; }
 .chip.more { border-style: dashed; color: var(--blue); }
+/* The tag filter of a list, closed: its name, as many tags as fit on ONE line, then "+ N more" (tags.js tagFilter). */
+.chips.tag-line { flex-wrap: nowrap; align-items: center; min-width: 0; contain: inline-size; }      /* its tags never widen the page */
+.tag-line > .tb-title, .tag-line > .chip { flex: none; white-space: nowrap; }
+.tag-line > .chip:not(.more) { max-width: 16em; overflow: hidden; text-overflow: ellipsis; }      /* one long tag must not take the whole line */
+.tag-line > .chip.cut:not(.more) { flex: 0 1 auto; min-width: 0; }
 .note-item { display: grid; gap: 2px; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-left: 5px solid light-dark(#9db4ee, #4a62a3); background: var(--card); border-radius: 8px; color: var(--text); }      /* the same shape as the other lists: a note has no read / change meaning, so its stripe is grey */
 .note-item.picking { grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; cursor: pointer; }      /* several at once: a box in front */
 .note-item.picking > * { grid-column: 2; }
@@ -529,6 +539,9 @@ body:has(.notes-side .select-bar:not([hidden])) .notes-page { padding-bottom: 72
 @media (max-width: 800px) { .notes-page { grid-template-columns: 1fr; } .notes-side { position: static; height: auto; } .notes-list { flex: none; max-height: 50vh; } .note-top { grid-template-columns: 1fr; } }
 .note-title { display: grid; gap: 4px; align-content: start; }
 .warn-text { color: light-dark(#9a6400, #f4ca7b); background: light-dark(#fff4de, #4e3f21); border-radius: 6px; padding: 4px 8px; font-size: 12px; }
+/* something the start could not use (a damaged settings file): a band under the top bar until it is put right */
+.start-warning { margin: 0; padding: 10px 28px; border-radius: 0; font-size: 13px; overflow-wrap: anywhere; }
+body.embed .start-warning { display: none; }
 .notes-side .chips { margin: 0; }
 .tb-icon { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
 .tb-btn { color: light-dark(#111827, #9cadd4); }
@@ -610,7 +623,7 @@ body.notes-full .note-text, body.notes-full .note-preview { min-height: calc(100
 .icon-btn[aria-pressed="true"] { background: var(--tint); border-color: var(--blue-solid); color: var(--blue); }
 
 /* ---- Quick Notes: easier to use (Import menu, first-note hint, marked search words, count) ---- */
-/* A small menu (common.js actionMenu, or a hand-made <details class="menu">) */
+/* A small menu (controls.js actionMenu, or a hand-made <details class="menu">) */
 .menu { position: relative; }
 .menu > summary { list-style: none; cursor: pointer; }
 .menu > summary::-webkit-details-marker { display: none; }
@@ -634,7 +647,6 @@ body.notes-full .note-text, body.notes-full .note-preview { min-height: calc(100
 .note-preview mark.find-hit.current, .note-find-layer mark.current { outline: 2px solid var(--blue); box-shadow: none; }
 .note-line { display: flex; align-items: center; gap: 12px; height: 30px; min-width: 0; }
 .note-secrets { flex: 1 1 0; min-width: 0; font-size: 12px; color: var(--warn); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.note-secrets { text-align: right; }
 .note-find { display: flex; flex: 0 1 300px; min-width: 170px; align-items: center; gap: 2px; box-sizing: border-box; height: 30px; padding-right: 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
 .note-find:not(.has-text) > :not(input) { visibility: hidden; }
 .note-find:focus-within { outline: 2px solid var(--blue); outline-offset: 1px; }
@@ -659,11 +671,12 @@ body.notes-full .note-text, body.notes-full .note-preview { min-height: calc(100
 label.tb-title { cursor: pointer; }
 
 /* ---- dates: the date filter and the date shown while a list is sorted or filtered by it ---- */
-.bm-tagrow { display: flex; align-items: flex-start; gap: 12px; }
-.bm-tagrow #tag-chips { flex: 1; min-width: 0; min-height: var(--box-h-small); margin-bottom: 0; align-content: center; }      /* level with the row */
+.bm-tagrow { display: flex; flex-wrap: wrap; flex: 1 1 100%; min-width: 0; align-items: flex-start; gap: 12px; }
+.bm-tagrow #tag-chips { flex: 1 1 260px; min-width: 0; min-height: var(--box-h-small); margin-bottom: 0; align-content: center; }      /* level with the row */
 .bm-date { margin-top: 6px; }
 .note-when { display: block; font-size: 11px; color: var(--muted); margin-top: 3px; }
 .notes-controls { flex-wrap: wrap; }
+.notes-controls #sort { flex-basis: 55%; }                                   /* its own share: otherwise the date box, once there is room for both, leaves it none */
 .notes-controls #when { order: 3; flex: 1 1 60%; }
 .notes-controls #select-notes { order: 4; }                                   /* beside the date: the sort box keeps its width */
 #select-notes.chip.on { flex: none; }
@@ -723,7 +736,7 @@ label.tb-title { cursor: pointer; }
   .settings-groups { display: none; }
 }
 
-/* The page links that do not fit in the bar are listed in the menu (common.js fitPageLinks). */
+/* The page links that do not fit in the bar are listed in the menu (app-menu.js fitPageLinks). */
 .menu-pages { display: grid; gap: 2px; margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
 .app-menu .menu-link { display: block; padding: 7px 10px; border-radius: 6px; color: var(--text); font-size: 14px; font-weight: 600; text-decoration: none; }
 .app-menu .menu-link:hover, .app-menu .menu-link.current { background: light-dark(#eef3fd, #1c2942); color: var(--blue); }
@@ -849,7 +862,9 @@ dialog.quick-search { width: min(860px, 94vw); margin-top: 10vh; padding: 14px; 
 .qs-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .qs-name, .qs-why { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qs-why { font-size: 12px; color: var(--muted); }
-.only-one { margin: 0 0 8px; }
+/* over a list that shows only the one item opened from elsewhere */
+.only-one { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 8px; padding: 7px 10px; background: var(--tint); border: 1px solid var(--line); border-left: 3px solid var(--blue-solid); border-radius: 8px; font-size: 13px; }
+.only-one-text { flex: 1 1 14em; min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .qs-note, .qs-kind { flex: none; font-size: 12px; color: var(--muted); }
 .qs-status:empty, .qs-problem:empty { display: none; }
 .qs-more-actions { flex: none; }
@@ -884,7 +899,7 @@ footer code { overflow-wrap: anywhere; }
 .bm:has(:focus-visible), .bm-trow:has(:focus-visible) { outline: 2px solid var(--blue); outline-offset: 1px; }
 .todo-row:has(:focus-visible) { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 6px; }
 
-/* our own icons (common.js icon()): thin lines in the colour of the text, with one accent each */
+/* our own icons (controls.js drawnIcon): thin lines in the colour of the text, with one accent each */
 .ico { width: 16px; height: 16px; flex: none; vertical-align: -3px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
 .ico .ico-red { stroke: light-dark(#c0392b, #f08a80); }
 .ico .ico-blue { stroke: light-dark(#2458d3, #7ea6ff); }

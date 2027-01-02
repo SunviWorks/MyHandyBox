@@ -21,11 +21,23 @@ if (args is ["--fast-start", var step]) return FastStart.Run(step, Paths.AppDir,
 // "start.bat hidden": start MyHandyBox without a window, then end (see HiddenStart).
 if (args.Contains("--hidden")) return HiddenStart.Run();
 
-// The desktop shortcut while MyHandyBox already runs: start.bat asks the running program's file to open a window, and it ends.
+// The desktop shortcut's windowless copy of this program (see QuietStart and ShortcutStart). It has no console.
+if (args is ["--shortcut", var root]) return await ShortcutStart.Run(root);
+if (args is ["--shortcut-check"]) return 0;
+
+// The desktop shortcut while MyHandyBox already runs: a start script asks the running program's file to show its window.
 if (args is ["--window", var address] && address.StartsWith("http://"))
 {
-    await Launcher.OpenInNewWindow(address);                     // stay until the window has been maximised
-    return 0;
+    try
+    {
+        await ShortcutWindow.Show(address, ShortcutParts.Real(Paths.AppDir, address), bringOpen: true);     // stays until the window is arranged
+        return 0;
+    }
+    catch (Exception ex)
+    {
+        Console.Error.WriteLine($"Could not open the browser ({ex.Message}). Open {address} yourself.");
+        return 1;
+    }
 }
 
 if (!Directory.Exists(Paths.UiDir))
@@ -134,6 +146,7 @@ Console.WriteLine("  Keep this window open. Press Ctrl+C, use the Quit button in
 Console.WriteLine();
 
 _ = OpenPage();
+QuietStart.LookAfter(DesktopShortcut.ForThisComputer());     // the desktop shortcut runs this version (does not delay anything)
 
 await server.RunAsync(stop.Token);
 
@@ -147,11 +160,16 @@ return exitCode;
 Task OpenPage()
 {
     if (Product.Env("NO_BROWSER") == "1" || Product.Env("RESTARTED") == "1") return Task.CompletedTask;
-    try
+    return Opened();
+
+    async Task Opened()
     {
-        if (Product.Env("WINDOW") == "1") return Launcher.OpenInNewWindow(server.Url);
-        Launcher.Open(server.Url);
+        try
+        {
+            // from the desktop shortcut: the installed app or a window of its own (a window still open belongs to an earlier start)
+            if (Product.Env("WINDOW") == "1") await ShortcutWindow.Show(server.Url, ShortcutParts.Real(Paths.AppDir, server.Url), bringOpen: false);
+            else Launcher.Open(server.Url);
+        }
+        catch (Exception ex) { Console.WriteLine($"  Could not open the browser ({ex.Message}). Open {server.Url} yourself."); }
     }
-    catch (Exception ex) { Console.WriteLine($"  Could not open the browser ({ex.Message}). Open {server.Url} yourself."); }
-    return Task.CompletedTask;
 }

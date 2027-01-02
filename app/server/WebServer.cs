@@ -200,6 +200,7 @@ partial class WebServer
                     ["dataFolder"] = Paths.DataDirChosen ? Paths.DataDir : null, ["dataFolderSource"] = Paths.DataDirSource, ["needsSetup"] = !Setup.Complete,
                     ["appFolder"] = Paths.RootDir,       // which copy this is (About)
                     ["inDownloads"] = Setup.IsInDownloads(Paths.RootDir, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
+                    ["settingsProblem"] = AppSettings.Problem,    // a damaged settings file: every page says so
                     ["quickStartSearch"] = AppSettings.QuickStartSearch,
                     ["homeItems"] = Paths.DataDirChosen ? DataMetadata.HomeItems : DataMetadata.DefaultHomeItems,
                     ["port"] = port, ["canRestart"] = requestRestart != null, ["version"] = Environment.Version.ToString(), ["features"] = Features.All.Select(f => f.Id),
