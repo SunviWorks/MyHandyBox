@@ -47,6 +47,8 @@ On Home, **Pinned** is one list, the most recently changed first.
 
 ## Handy to know while working
 
+- **Notes:** Preview also draws `<svg>` graphics (with a white backing on the dark themes), Base64 pictures, footnotes, callouts and folding sections. When you import Markdown files, **SVG files are saved as PNG for your safety**: an SVG file can carry scripts, so a note never stores one.
+- **Flowcharts and charts in notes (optional):** notes written with ```` ```mermaid ```` blocks can show them as drawings, if you add the free Mermaid library. MyHandyBox does not include it. Open **Settings → Quick Notes → Flowcharts and charts**. Either press **Copy install command** and run it in PowerShell (Windows) or a terminal (macOS, Linux) — it downloads version 13.0.0, from jsDelivr, a public copy of the official package — or press **Choose a file…** and pick a `mermaid.min.js` you already have. **Turn off** on the same page stops drawing and keeps the file; **Delete MyHandyBox's copy** then removes it. Mermaid is made by others, not by MyHandyBox. If you use MyHandyBox at work, please check your organisation's policies before adding third-party libraries. Ensuring compliance is your responsibility. Without it a diagram simply shows as its text. Diagrams take a moment to draw, so a note with many or large ones may feel slower; notes without diagrams are not affected.
 - **Notes:** one Enter is a new line in Preview. The title and toolbar stay at the top of a long note, **Pin** and **Copy** at the bottom.
 - **Bookmarks:** **Export** saves the ticked bookmarks, or all that are shown when none is ticked, as a file you can give to someone; **Choose what to send** lists every bookmark with each of its values, and you can untick any of them. Secret values are left out unless you tick **Include secret values** (they are then protected by a sharing password, which cannot be your master password). Whoever imports a bookmark you sent only in part keeps their own other values, even with **Update mine**. **Import** shows what would change before it does anything: new bookmarks have a tick each, so you can leave some out; for one that differs from yours you see what differs (a secret's text is never shown) and keep yours, take theirs or add it as a copy; and it says how many values come in empty (for example a password that was not sent). **Delete** removes the ticked ones together, with one **Undo**; **Select** does the same for notes and to-dos.
 - **Your browser's bookmarks:** an empty Bookmarks page has **Bring from your browser**, which says how to get the file and then takes it in; folders become tags, and pages with the same title are all kept.
@@ -247,7 +249,7 @@ If you had switched fast start off, the download brings `fast-start.txt` back: d
 ## Check it for yourself
 
 - **MyHandyBox downloads nothing.** It uses no third-party packages and never fetches one from the internet, not on
-  the first start and not later. The only thing you download is the .NET SDK, from Microsoft.
+  the first start and not later. The only thing you need to download is the .NET SDK, from Microsoft. (The Mermaid library for diagrams in notes is optional, and you download it yourself.)
 - **You have the complete source code.** It is all in this folder, as plain text. Read it, or scan it with any tool of your choice.
 - The start files also tell Microsoft's .NET tool to send no usage data and to look for no updates while it prepares MyHandyBox.
 

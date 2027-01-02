@@ -42,7 +42,10 @@
 
   // A choice that can be tried before it is saved (its value "off" has nothing to try).
   async function tryOut(entry) {
-    try { await api(entry.tryRoute, { value: control(entry.key).value }); }
+    try {
+      const answer = await api(entry.tryRoute, { value: control(entry.key).value });
+      if (answer?.message) showToast(answer.message);
+    }
     catch (error) { showToast(error.message); }
   }
 
@@ -80,10 +83,11 @@
     document.getElementById(idOf('General')).append(actions.shortcutRow);
     const at = groups.indexOf('Advanced');                  // the features' parts, tags and the recycle bin: before the last group
     const last = document.getElementById(idOf(groups[at]));
-    parts.forEach(part => form.insertBefore(part.section, last));
+    for (const part of parts.filter(p => !p.inside)) form.insertBefore(part.section, last);
     form.insertBefore(actions.tagsSection, last);
     form.insertBefore(actions.deletedSection, last);
-    groups.splice(at, 0, ...parts.map(part => part.name), 'Tags', 'Deleted items');
+    groups.splice(at, 0, ...parts.filter(p => !p.inside).map(part => part.name), 'Tags', 'Deleted items');
+    for (const part of parts.filter(p => p.inside)) document.getElementById(idOf(part.inside)).append(part.section);     // more of a group that is there
     document.getElementById('settings-groups').append(...groups.map(group => h('a', { href: '#' + idOf(group) }, group)));
   }
 

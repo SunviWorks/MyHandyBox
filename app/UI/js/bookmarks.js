@@ -258,17 +258,15 @@ function secretRow(v, b, masked, badgeEl, label) {
   content.dataset.secret = `${b.id} ${v.id}`;
   const copyIt = iconButton(drawnIcon('copy'), 'Copy this secret', async e => {
     const button = e.currentTarget;
-    try { await copyText(await real(), button); showToast('Copied.', { ms: 2000 }); }
+    try { if (await copyText(await real(), button)) showToast('Copied.', { ms: 2000 }); }
     catch (error) { failed(error); }
   }, 'bm-copy-secret');
   return h('div', { class: 'bm-value secret' }, badgeEl, label, content, h('span', { class: 'bm-tools' }, show, copyIt));
 }
 
 async function copy(text, button) {
-  try {
-    if (button.classList.contains('bm-text')) { await navigator.clipboard.writeText(text); showToast('Copied.', { ms: 2000 }); }      // the text is the value itself: no tick over it
-    else await copyText(text, button);
-  } catch (error) { showError(error.message); }
+  if (!button.classList.contains('bm-text')) await copyText(text, button);
+  else if (await writeClipboard(text)) showToast('Copied.', { ms: 2000 });      // the text is the value itself: no tick over it
 }
 
 // Plain text for a chat or an email: the name, the description, then each value.
@@ -283,10 +281,7 @@ function sharingText(b) {
 }
 
 async function copyAll(b) {
-  try {
-    await navigator.clipboard.writeText(sharingText(b));
-    showToast(`Copied “${b.name}” for sharing.${hasSecret(b) ? ' Secrets are not included.' : ''}`, { ms: 3000 });
-  } catch (error) { showError(error.message); }
+  if (await writeClipboard(sharingText(b))) showToast(`Copied “${b.name}” for sharing.${hasSecret(b) ? ' Secrets are not included.' : ''}`, { ms: 3000 });
 }
 
 async function pin(b) {

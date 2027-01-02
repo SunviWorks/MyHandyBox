@@ -21,6 +21,31 @@ partial class WebServer
         switch (route)
         {
             // ---- quick notes (see NoteStore.cs)
+            case "GET /api/notes/diagrams":
+                await SendJsonAsync(response, Diagrams.Describe(Features.All.Any(f => f.ForTechnicalUsers)));
+                break;
+
+            case "POST /api/notes/diagram-switch":
+            {
+                var body = await ReadBodyAsync(request);
+                Diagrams.Switch(body.OptionalBool("on"));
+                await SendJsonAsync(response, new { ok = true });
+                break;
+            }
+
+            case "POST /api/notes/diagram-library":
+            {
+                var body = await ReadBodyAsync(request);
+                Diagrams.Install(body.OptionalString("content") ?? "");
+                await SendJsonAsync(response, new { ok = true });
+                break;
+            }
+
+            case "POST /api/notes/diagram-library-remove":
+                Diagrams.Remove();
+                await SendJsonAsync(response, new { ok = true });
+                break;
+
             case "GET /api/notes":
                 await SendJsonAsync(response, NotesFor(request).List(request.QueryString["q"], request.QueryString["sort"], request.QueryString["pictures"] == "1"));
                 break;

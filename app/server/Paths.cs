@@ -29,6 +29,11 @@ static partial class Paths
     public static bool DataDirChosen => data != null;
     public static string DataDir => data?.Dir ?? throw new InvalidOperationException("The data folder has not been chosen yet.");
     public static string DataDirSource => data?.Source ?? "not chosen yet";
+    // This computer's own folder, for what belongs to it and must not travel with the data.
+    // Windows: %LocalAppData%\<name>. macOS: ~/Library/Application Support/<name>. Linux: ~/.local/share/<name>.
+    public static string LocalDir => Product.Env("LOCAL_DIR") is { Length: > 0 } chosen ? chosen
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Product.Name);
+
     public static bool DataDirFromEnvironment => Resolve(Product.Env("DATA"), null) != null;
 
     // Used once, when the Welcome page saves the folder the user typed.

@@ -15,6 +15,7 @@
 //   "maxExportMegabytes"         the largest export file that can be made or imported (1-1024, default 20)
 //   "maxRequestMegabytes"        the biggest JSON request body the server accepts (1-1024, default 32). A bigger one is refused
 //                                with a message naming this key (pictures have their own 15 MB limit)
+//   "diagramsOff"                true: the Mermaid library that was added is kept, but notes show diagrams as text (Settings)
 //   "vaultAutoLockMinutes"       secrets lock again after this long without one being used (0-1440, default 10; 0 = never)
 //   "port"                       the port when the data folder's metadata.json has none (1024-65535, default 8775;
 //                                read by DataMetadata.ResolvePort)
@@ -34,6 +35,7 @@ static class AppSettings
     public const int DefaultAutoLockMinutes = 10, MaxAutoLockMinutes = 1440;
 
     public static string? UserName { get; private set; }
+    public static bool DiagramsOff { get; private set; }
     public static bool KeepLogFile { get; private set; }
     public static bool NoteTimestamps { get; private set; } = true;
     public static bool QuickStartSearch { get; private set; }
@@ -54,6 +56,7 @@ static class AppSettings
     {
         UserName = null;
         KeepLogFile = false;
+        DiagramsOff = false;
         NoteTimestamps = true;
         QuickStartSearch = false;
         RemindInWindow = ReminderShowText = BrowserNotifications = MacNotification = true;
@@ -71,6 +74,8 @@ static class AppSettings
             // A wrong type or an out-of-range number is ignored: the default stays.
             if (doc.RootElement.TryGetProperty("keepLogFile", out var keep) && keep.ValueKind is JsonValueKind.True or JsonValueKind.False)
                 KeepLogFile = keep.GetBoolean();
+            if (doc.RootElement.TryGetProperty("diagramsOff", out var off) && off.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                DiagramsOff = off.GetBoolean();
             if (doc.RootElement.TryGetProperty("noteTimestamps", out var on) && on.ValueKind is JsonValueKind.True or JsonValueKind.False)
                 NoteTimestamps = on.GetBoolean();
             if (doc.RootElement.TryGetProperty("quickStartSearch", out var quick) && quick.ValueKind is JsonValueKind.True or JsonValueKind.False)
@@ -150,7 +155,7 @@ static class AppSettings
         ("remindInWindow", true), ("reminderShowText", true), ("browserNotifications", true), ("reminderSound", "chime"), ("macNotification", true),
         ("noteTimestamps", true), ("quickStartSearch", false), ("noteTimestampPauseMinutes", DefaultPauseMinutes), ("maxRequestMegabytes", DefaultRequestMegabytes),
         ("maxExportMegabytes", DefaultExportMegabytes),
-        ("vaultAutoLockMinutes", DefaultAutoLockMinutes), ("keepLogFile", false),
+        ("vaultAutoLockMinutes", DefaultAutoLockMinutes), ("keepLogFile", false), ("diagramsOff", false),
     ];
 
     // At every start: when there is no settings file (the first start, or it was deleted) it is created with no name, no data

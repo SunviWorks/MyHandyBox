@@ -10,7 +10,7 @@
 //   keys    { '/page.html': [[key, what], ...] }      the keyboard shortcuts of its pages (keys-help.js)
 //
 // The Settings page: a feature that has more to set than values (a list of its own) adds a part to it, with
-// registerSettingsPart({ create({ onChange, rowOf, refresh }) -> { name, section, load(reply), changed(), body(), warning(), update() } }).
+// registerSettingsPart({ create({ onChange, rowOf, refresh }) -> { name, or inside (a group it adds to), section, load(reply), changed(), body(), warning(), update() } }).
 const SETTINGS_PARTS = [];
 const registerSettingsPart = part => SETTINGS_PARTS.push(part);
 

@@ -55,6 +55,9 @@ partial class NoteStore
     const int PathBudget = 240;                                          // under Windows' 260 limit, with room to spare
 
     static readonly Regex IdPattern = new(@"^\d{14}-[0-9a-f]{8}$", RegexOptions.Compiled);
+    // For the patterns that read a note's whole text: this engine takes time in step with the length, whatever the text holds.
+    const RegexOptions LinearTime = RegexOptions.NonBacktracking;
+
     static readonly Regex ImagePattern = new(@"^\d{17}-[0-9a-f]{4}\.(png|jpg|gif|webp)$", RegexOptions.Compiled);
     static readonly string[] ReservedNames = ["CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"];
     const int LongestInnerPath = 1 + 6 + 1 + 24;                         // "/images/<yyyyMMddHHmmssfff>-<4 hex>.webp" after the folder name
@@ -467,7 +470,7 @@ partial class NoteStore
         if (meta.Name != "") return meta.Name;
         foreach (var raw in text.Split('\n'))
         {
-            var line = Regex.Replace(raw, @"!\[[^\]]*\]\([^)]*\)", "");                      // pictures are not words
+            var line = Regex.Replace(raw, @"!\[[^\]]*\]\([^)]*\)", "", LinearTime);          // pictures are not words
             line = Regex.Replace(line.Trim(), @"^(#{1,6}\s+|[-*+]\s+(\[[ xX]\]\s+)?|\d+[.)]\s+|>\s*)+", "");
             line = Regex.Replace(line, @"[*_~`=]+", "").Trim();
             if (line != "") return line.Length <= 60 ? line : line[..60] + "…";
@@ -478,12 +481,12 @@ partial class NoteStore
     // The start of the note, 140 characters. During a search, when the first typed word found in the text is NOT within that start, the snippet is
     // the stretch of text around the match instead (with … in front), so the person sees why the note was found.
     // The text a search looks in: a picture is its description, not the name of its file. A link keeps its address.
-    static string Readable(string text) => Regex.Replace(text, @"!\[([^\]]*)\]\([^)]*\)", " $1 ");
+    static string Readable(string text) => Regex.Replace(text, @"!\[([^\]]*)\]\([^)]*\)", " $1 ", LinearTime);
 
     // The text without its Markdown marks, on one line: what a snippet is cut from.
     static string PlainText(string text)
     {
-        var plain = Regex.Replace(text, @"!\[[^\]]*\]\([^)]*\)|[#*_~`=>]|^\s*[-+]\s+(\[[ xX]\]\s+)?", " ", RegexOptions.Multiline);
+        var plain = Regex.Replace(text, @"!\[[^\]]*\]\([^)]*\)|[#*_~`=>]|^\s*[-+]\s+(\[[ xX]\]\s+)?", " ", RegexOptions.Multiline | LinearTime);
         return Regex.Replace(plain, @"\s+", " ").Trim();
     }
 

@@ -577,10 +577,10 @@ function noteImage(src, alt) {
     const uri = source.inlineImage(file);
     if (!uri) return null;
     image.src = uri;
-    image.onclick = () => window.open(uri, '_blank', 'noopener');
+    image.onclick = () => openPicture(uri);
     return image;
   }
-  imageUrl(note.id, file).then(url => { image.src = url; image.onclick = () => window.open(url, '_blank', 'noopener'); },
+  imageUrl(note.id, file).then(url => { image.src = url; image.onclick = () => openPicture(url); },
     () => image.replaceWith(h('em', { class: 'error-text' }, `[picture ${file} could not be loaded]`)));
   return image;
 }

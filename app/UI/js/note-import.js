@@ -9,8 +9,9 @@
 // Each file becomes an ordinary note (made through the same /api/notes calls as typing one), tagged "imported", with a title:
 //   1. title: in the front matter, else 2. the first "# Heading", else 3. the file name. The text is kept exactly as it was, except
 // that picture references now point at the copies saved inside the note. Pictures are checked by the server like every picture
-// (PNG, JPEG, GIF, WebP; 15 MB each). An SVG is never stored (it can carry scripts): it is drawn here and saved as a PNG instead
-// (see svgToPng). Web addresses are left alone (a note never loads anything from the internet).
+// (PNG, JPEG, GIF, WebP; 15 MB each). An SVG file is never stored (it can carry scripts): it is drawn here and saved as a PNG
+// instead (see svgToPng). An SVG embedded in the text, as a "data:" picture or as <svg> markup, stays where it is: Preview draws
+// it as it is. Web addresses are left alone (a note never loads anything from the internet).
 // It is a COPY: changing the file later does not change the note.
 
 const IMPORT_TAG = 'imported';
@@ -41,14 +42,16 @@ function titleFor(text, fileName) {
     const named = /^title:[ \t]*(.+)$/mi.exec(front[1]);
     if (named) { const t = named[1].trim().replace(/^(["'])(.*)\1$/, '$2').trim(); if (t) return t.slice(0, 200); }
   }
-  const heading = /^#[ \t]+(.+?)[ \t]*#*[ \t]*$/m.exec(front ? text.slice(front[0].length) : text);
-  if (heading && heading[1].trim()) return heading[1].trim().slice(0, 200);
+  const heading = /^#[ \t]+(.*)$/m.exec(front ? text.slice(front[0].length) : text);
+  const named = heading ? headingText(heading[1]).trim() : '';
+  if (named) return named.slice(0, 200);
   return (baseName(fileName).replace(/\.[^.]*$/, '').replace(/[-_]+/g, ' ').trim() || 'Imported note').slice(0, 200);
 }
 
 // ---------- pictures in the text ----------
-const MARKDOWN_PICTURE = /!\[([^\]]*)\]\(\s*(<[^>]*>|[^)\s]*)((?:\s+(?:"[^"]*"|'[^']*'))?)\s*\)/g;
-const HTML_PICTURE = /<img\b[^>]*?\bsrc\s*=\s*["']([^"']+)["'][^>]*>/gi;
+// Both stop at the next opening of their own kind (see markdown.js: a file full of unclosed ones must not be read for ever).
+const MARKDOWN_PICTURE = /!\[([^\[\]]*(?:\[[^\[\]]*\][^\[\]]*)*)\]\(\s*(<[^<>]*>|[^()\s<][^()\s]*(?:\([^()\s]*\)[^()\s]*)*)((?:\s+(?:"[^"]*"|'[^']*'))?)\s*\)/g;
+const HTML_PICTURE = /<img\b[^<>]*?\bsrc\s*=\s*["']([^"']+)["'][^<>]*>/gi;
 
 // Runs `change` on the text OUTSIDE fenced code blocks only (code samples must stay as they are).
 function outsideCode(text, change) {
@@ -121,18 +124,19 @@ async function addPictures(note, references, index, session) {
   const names = new Map();
   const uploaded = new Map();                                             // the same picture used twice (even spelled differently) is saved once
   for (const reference of references) {
-    let picture = await pictureFor(reference, note.path, index.pictureFiles, index.byName);
+    let picture = pictureFor(reference, note.path, index.pictureFiles, index.byName);
     if (picture.remote) continue;
+    if (picture.embedded) { if (/^[^()\s]+$/.test(reference)) names.set(reference, reference); continue; }    // an <img> becomes ![](...)
     if (!picture.blob) { report.missing.push(reference); continue; }
-    if (picture.blob.size > IMPORT_MAX_PICTURE) { report.skipped.push(`${reference} (over 15 MB)`); continue; }
+    if (picture.blob.size > IMPORT_MAX_PICTURE) { report.skipped.push(`${referenceName(reference)} (over 15 MB)`); continue; }
     if (picture.type === 'svg') {                                         // saved as a PNG: from here on it is an ordinary picture
       try {
         if (!session.converted.has(picture.blob)) session.converted.set(picture.blob, await svgToPng(picture.blob));
         picture = { blob: session.converted.get(picture.blob), type: 'png', wasSvg: true };
-      } catch (error) { report.skipped.push(`${reference} (SVG could not be converted to PNG: ${error.message})`); continue; }
+      } catch (error) { report.skipped.push(`${referenceName(reference)} (SVG could not be converted to PNG: ${error.message})`); continue; }
     }
-    if (!PICTURE_TYPES[picture.type]) { report.skipped.push(`${reference} (${picture.type.toUpperCase() || 'unknown type'} is not accepted)`); continue; }
-    if (session.budget.pictures >= IMPORT_MAX_PICTURES || session.budget.bytes + picture.blob.size > IMPORT_MAX_BYTES) { report.skipped.push(`${reference} (import limit reached)`); continue; }
+    if (!PICTURE_TYPES[picture.type]) { report.skipped.push(`${referenceName(reference)} (${picture.type.toUpperCase() || 'unknown type'} is not accepted)`); continue; }
+    if (session.budget.pictures >= IMPORT_MAX_PICTURES || session.budget.bytes + picture.blob.size > IMPORT_MAX_BYTES) { report.skipped.push(`${referenceName(reference)} (import limit reached)`); continue; }
     if (uploaded.has(picture.blob)) { names.set(reference, uploaded.get(picture.blob)); continue; }
     try {
       const saved = await uploadPicture(note.id, picture.blob, PICTURE_TYPES[picture.type]);
@@ -140,7 +144,7 @@ async function addPictures(note, references, index, session) {
       uploaded.set(picture.blob, `images/${saved}`);
       session.budget.pictures++; session.budget.bytes += picture.blob.size; report.added++;
       if (picture.wasSvg) report.svg++;
-    } catch (error) { report.skipped.push(`${reference} (${error.message})`); }
+    } catch (error) { report.skipped.push(`${referenceName(reference)} (${error.message})`); }
   }
   if (names.size) {
     note.text = rewritePictures(note.text, names);
@@ -150,9 +154,11 @@ async function addPictures(note, references, index, session) {
   return report;
 }
 
-const picturesSummary = report => report.added ? ` · ${report.added} picture${report.added === 1 ? '' : 's'}${report.svg ? ` (${report.svg} SVG saved as PNG)` : ''}` : '';
+// An embedded picture has no name worth printing (its address is the whole picture).
+const referenceName = reference => (reference.startsWith('data:') ? 'an embedded picture' : reference);
+const picturesSummary = report => report.added ? ` · ${report.added} picture${report.added === 1 ? '' : 's'}${report.svg ? ` (${report.svg} SVG saved as PNG, for safety)` : ''}` : '';
 function logProblems(log, report) {
-  if (report.missing.length) log('warn', `   not found: ${report.missing.join(', ')}`);
+  if (report.missing.length) log('warn', `   not found: ${report.missing.map(referenceName).join(', ')}`);
   if (report.skipped.length) log('warn', `   skipped: ${report.skipped.join(', ')}`);
 }
 
@@ -183,7 +189,7 @@ async function importMarkdown(sources, log, session = newImportSession()) {
 
 // The file names (no folders) of the pictures the notes still lack, each once, as written in the documents.
 function missingFileNames(made) {
-  const names = made.flatMap(note => note.missing).map(reference => {
+  const names = made.flatMap(note => note.missing).filter(reference => !reference.startsWith('data:')).map(reference => {
     let ref = reference.trim().replace(/^<|>$/g, '').split('#')[0].split('?')[0];
     try { ref = decodeURIComponent(ref); } catch { /* not encoded: use as it is */ }
     return baseName(ref);
@@ -205,12 +211,14 @@ async function addMissingPictures(made, sources, session, log) {
   }
 }
 
-// Where a reference points: { remote } for a web address, { blob, type } for a picture we have, {} when we do not have it.
-async function pictureFor(reference, documentPath, pictureFiles, byName) {
+// Where a reference points: { remote } for a web address, { embedded } for an SVG written into the address itself, { blob, type }
+// for a picture we have, {} when we do not have it.
+function pictureFor(reference, documentPath, pictureFiles, byName) {
   let ref = reference.trim().replace(/^<|>$/g, '');
+  if (/^data:image\/svg\+xml[;,]/i.test(ref)) return { embedded: true };
   if (/^data:image\//i.test(ref)) {
-    try { const blob = await (await fetch(ref)).blob(); return { blob, type: extensionOf(`x.${blob.type.split('/')[1] === 'svg+xml' ? 'svg' : blob.type.split('/')[1]}`) }; }
-    catch { return {}; }
+    try { const blob = fromDataAddress(ref); return { blob, type: blob.type.split('/')[1] }; }
+    catch { return {}; }                                                       // not really a picture: reported as missing
   }
   if (/^[a-z][a-z0-9+.-]*:/i.test(ref) || ref.startsWith('//')) return { remote: true };       // https://..., file:, mailto: ...
   ref = ref.split('#')[0].split('?')[0];

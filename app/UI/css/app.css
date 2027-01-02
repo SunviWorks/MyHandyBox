@@ -492,6 +492,38 @@ body:has(.notes-side .select-bar:not([hidden])) .notes-page { padding-bottom: 72
 .note-foot { display: flex; justify-content: flex-end; align-items: center; gap: 12px; position: sticky; bottom: 0; z-index: 5; background: var(--card); padding: 8px 0; border-top: 1px solid var(--line); }   /* Pin, Copy ... stay in reach in a long note */
 .note-foot .spacer { flex: 1; }
 .markdown mark { background: light-dark(#fff1a8, #5d5428); padding: 0 2px; border-radius: 3px; }
+.diagram-frame { position: fixed; left: -10000px; top: 0; width: 1200px; height: 800px; border: 0; visibility: hidden; }
+#diagram-settings .setting { display: block; padding-top: 14px; }
+.diagram-head { display: flex; align-items: center; gap: 10px; }
+.diagram-head .setting-where { margin-left: auto; }
+.diagram-state { font-size: 12px; padding: 1px 10px; border-radius: 20px; background: var(--surface-a); border: 1px solid var(--line); color: var(--muted); }
+.diagram-state.on { background: var(--read-bg); color: var(--text); }
+.diagram-setup { min-width: 0; }
+.diagram-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 8px; }
+.diagram-setup p { margin: 0; }
+.diagram-setup ul.diagram-warning { margin: 0; padding-left: 32px; }
+.diagram-warning li + li { margin-top: 6px; }
+.diagram-lead { font-size: 14px; }
+.diagram-way { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.diagram-way .btn.primary:hover { background: var(--blue-solid); filter: brightness(1.1); }
+.diagram-way .btn.primary .ico path { stroke: currentColor; }
+.diagram-command { min-width: 0; overflow-x: auto; white-space: nowrap; padding: 8px 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; font: 12px ui-monospace, Consolas, monospace; }
+.diagram-or { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+.diagram-or::before, .diagram-or::after { content: ''; width: 28px; border-top: 1px solid var(--line); }
+.diagram-setup .warn-text { padding: 10px 14px; border-radius: 8px; font-size: 13px; border: 1px solid light-dark(#ecd28f, #7a6230); }
+.diagram-setup .diagram-path { width: 100%; font-size: 13px; }
+.md-diagram { margin: 0 0 10px; }
+.markdown .md-img { display: block; max-width: 100%; max-height: 480px; margin: 0 0 10px; }
+/* A drawing written as SVG is see-through and mostly drawn for a light page: on a dark one it gets a white backing, or black
+   lines are lost. A Mermaid diagram is not one of these: it is drawn in the theme's own colours. */
+.markdown .md-img.md-svg { background: light-dark(transparent, #fff); padding: 8px; border-radius: 8px; }
+.markdown .md-diagram .md-img { max-height: none; margin: 0; }          /* a flowchart is often tall: squeezed, its words could not be read */
+.markdown details { margin: 0 0 10px; } .markdown summary { cursor: pointer; font-weight: 600; margin-bottom: 6px; }
+.markdown .callout-title { font-weight: 700; margin-bottom: 4px; }
+.markdown .callout-note, .markdown .callout-important { border-left-color: var(--blue); }
+.markdown .callout-tip { border-left-color: var(--read); } .markdown .callout-warning, .markdown .callout-caution { border-left-color: var(--write); }
+.markdown kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font: 12px ui-monospace, Consolas, monospace; }
+.markdown .footnotes { border-top: 1px solid var(--line); padding-top: 8px; font-size: 13px; }
 .markdown ul.task-list { list-style: none; padding-left: 4px; }
 .markdown .task-box { width: auto; margin-right: 6px; vertical-align: middle; }
 @media (max-width: 800px) { .notes-page { grid-template-columns: 1fr; } .notes-side { position: static; height: auto; } .notes-list { flex: none; max-height: 50vh; } .note-top { grid-template-columns: 1fr; } }
@@ -676,6 +708,7 @@ label.tb-title { cursor: pointer; }
 #settings-form section h2 { font-size: 16px; margin: 0 0 6px; }
 .setting { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
 .setting label { font-size: 14px; color: var(--text); }
+.setting-title, .setting > b { font-size: 15px; font-weight: 700; }          /* a block of several controls has one kind of heading */
 .setting-where { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 20px; padding: 1px 8px; justify-self: end; }
 .setting input, .setting select, .setting p { grid-column: 1 / -1; margin: 0; }
 .setting select { justify-self: start; min-width: 180px; }

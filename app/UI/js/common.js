@@ -137,11 +137,23 @@ function openDialog(dialog) {
 }
 
 // Copy text to the clipboard and flash "Copied" on the button that was clicked.
+// The one way to the clipboard. A browser, or a company's rules for it, may refuse it: that is said here, once, so no press
+// ever does nothing. It never throws; false means nothing was copied.
+async function writeClipboard(text) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch (error) {
+    showError(`Your browser did not allow copying, so nothing was copied (${error.message}). Check this page’s clipboard permission in the browser.`);
+    return false;
+  }
+}
+
+// Copies, and marks the pressed button for a moment.
 async function copyText(text, button) {
-  await navigator.clipboard.writeText(text);
+  if (!await writeClipboard(text)) return false;
   const original = [...button.childNodes];       // kept as they are: a button may hold a drawn icon
   button.textContent = button.classList.contains('icon-btn') ? '✔' : 'Copied ✔';      // an icon button is too small for the word
   setTimeout(() => { button.replaceChildren(...original); }, 1500);
+  return true;
 }
 
 // Our own icons, drawn here as lines (nothing is downloaded or licensed from anyone). Their colours are classes in app.css, so they follow
@@ -150,6 +162,8 @@ const DRAWN_ICONS = {
   // export: an arrow leaving the page; import: an arrow going into it
   export: [['M6.5 5.5V2.5a1 1 0 0 1 1-1h4l3 3v9a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1V12M11.5 1.5v3h3'], ['M10.5 8.5h-9M4 6 1.5 8.5 4 11', 'ico-blue']],
   import: [['M6.5 5.5V2.5a1 1 0 0 1 1-1h4l3 3v9a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1V12M11.5 1.5v3h3'], ['M1.5 8.5h9M8 6l2.5 2.5L8 11', 'ico-green']],
+  file: [['M3.5 1.5h6l3 3v10h-9z'], ['M9.5 1.5v3h3', 'ico-blue']],
+  folder: [['M1.5 12.5v-9h4l1.5 2h7.5v7z'], ['M1.5 7.5h13', 'ico-blue']],
   copy: [['M3.5 11.5h-1v-10h7v1'], ['M5.5 4.5h5l3 3v7h-8zM10.5 4.5v3h3']],
   duplicate: [['M3.5 11.5h-1v-10h7v1'], ['M5.5 4.5h5l3 3v7h-8zM10.5 4.5v3h3'], ['M9.5 8.5v4M7.5 10.5h4', 'ico-green']],
   delete: [['M2 4h12M6 4V2.5h4V4'], ['M3.5 4l.8 10.5h7.4L12.5 4M6.5 6.5v5.500M9.5 6.5v5.500', 'ico-red']],
@@ -486,6 +500,23 @@ function showBlockedTabs(blocked, total) {
     h('div', { class: 'buttons' }, h('button', { class: 'btn', value: 'cancel' }, 'Close'))));
   document.body.append(dialog);
   openDialog(dialog).then(() => dialog.remove());
+}
+
+// The picture a data: address holds ("data:image/png;base64,..."), decoded here: the page's security policy lets fetch() reach
+// this app only. Base64 is how a picture's bytes are written there; anything else is not one (it throws).
+function fromDataAddress(address) {
+  const comma = address.indexOf(',');
+  const [type, ...options] = address.slice('data:'.length, comma).split(';');
+  if (!options.includes('base64')) throw new Error('Not a base64 address.');
+  return new Blob([Uint8Array.from(atob(address.slice(comma + 1)), c => c.charCodeAt(0))], { type: type.toLowerCase() });
+}
+
+// A picture by itself in a new tab ("full size"). A browser does not open a data: address that way, so it goes as a blob: only
+// photo-like pictures, never an SVG, which as a page of its own could hold script.
+function openPicture(address) {
+  const opened = !address.startsWith('data:') ? address
+    : /^data:image\/(png|jpe?g|gif|webp);base64,/i.test(address) ? URL.createObjectURL(fromDataAddress(address)) : null;
+  if (opened) window.open(opened, '_blank', 'noopener');
 }
 
 // Hands the person a .json file to save: built in the page, nothing goes to the server.

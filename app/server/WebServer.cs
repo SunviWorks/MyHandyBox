@@ -1,13 +1,8 @@
 // MyHandyBox
 // Developed by Aseem Sharma
 //
-// A tiny local web server: serves the pages in UI/ and a small JSON API.
-//
-// Protection against malicious websites open in the same browser:
-//   - listens on 127.0.0.1 only
-//   - rejects requests whose Host header is not 127.0.0.1/localhost (DNS rebinding)
-//   - a random token is created at every start, written into each served page,
-//     and every /api call must send it back in the X-Auth-Token header
+// A tiny local web server: serves the pages in UI/ and a small JSON API. It listens on 127.0.0.1 only; what else keeps it to
+// this app alone is in WebServer.Security.cs.
 
 using System.Net;
 using System.Security.Cryptography;
@@ -104,10 +99,8 @@ partial class WebServer
 
         try
         {
-            response.Headers["X-Content-Type-Options"] = "nosniff";
-            response.Headers["Referrer-Policy"] = "no-referrer";
-            response.Headers["Cache-Control"] = "no-store";
-            response.Headers["Content-Security-Policy"] = ContentSecurityPolicy;
+            var path = request.Url!.AbsolutePath;
+            SetSecurityHeaders(response, path);
 
             if (!HostIsLocal(request))
             {
@@ -115,7 +108,6 @@ partial class WebServer
                 return;
             }
 
-            var path = request.Url!.AbsolutePath;
             if (path.StartsWith("/api/"))
             {
                 if (!ApiCallIsAllowed(request))
@@ -125,9 +117,13 @@ partial class WebServer
                 }
                 await HandleApiAsync(request, response, path);
             }
+            else if (path == "/diagram-library.js")
+            {
+                await SendBytesAsync(response, await Diagrams.LibraryAsync(), "text/javascript; charset=utf-8", 200);
+            }
             else
             {
-                await ServeFileAsync(response, path);
+                await ServeFileAsync(response, path, $"http://{request.UserHostName}");
             }
         }
         catch (Exception ex)
@@ -138,26 +134,6 @@ partial class WebServer
             try { await SendJsonAsync(response, new { error = $"{Product.Name} hit an unexpected problem (reference {reference}). The details are in the {Product.Name} console window.", reference }, 500); }
             catch (Exception) { response.Abort(); }      // the error answer failed too (the browser went away): drop the connection
         }
-    }
-
-    // What the browser may load and run, on every response. The pages already have no inline script, no inline style attribute and no
-    // eval (the project checks that on every change), so this is a second wall behind the "text only" rule: an injected tag would not run.
-    // img-src allows data: and blob: for note pictures. frame-ancestors 'self': only the app's own pages may frame its pages (a page of
-    // a feature can embed notes.html in an iframe; 'none' would block that), no other site may (clickjacking).
-    const string ContentSecurityPolicy =
-        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; " +
-        "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'";
-
-    bool HostIsLocal(HttpListenerRequest request)
-    {
-        var host = request.Headers["Host"];
-        return host == $"127.0.0.1:{port}" || host == $"localhost:{port}";
-    }
-
-    bool ApiCallIsAllowed(HttpListenerRequest request)
-    {
-        var supplied = Encoding.UTF8.GetBytes(request.Headers["X-Auth-Token"] ?? "");
-        return CryptographicOperations.FixedTimeEquals(supplied, Encoding.UTF8.GetBytes(token));
     }
 
     // ---- the API ----------------------------------------------------------
@@ -321,7 +297,7 @@ partial class WebServer
 
     // ---- pages and static files ------------------------------------------
 
-    async Task ServeFileAsync(HttpListenerResponse response, string urlPath)
+    async Task ServeFileAsync(HttpListenerResponse response, string urlPath, string origin)
     {
         var relative = urlPath == "/" ? "index.html" : urlPath.TrimStart('/');
         var uiRoot = Path.GetFullPath(Paths.UiDir) + Path.DirectorySeparatorChar;
@@ -354,6 +330,11 @@ partial class WebServer
         var bytes = extension is ".html" or ".webmanifest" || Path.GetFileName(full) == "app-icon.svg"      // these carry the name too
             ? Encoding.UTF8.GetBytes(FillPage(await File.ReadAllTextAsync(full), Path.GetFileName(full)))
             : await File.ReadAllBytesAsync(full);
+
+        // The page that runs the library gets the frame's own rules. Known by what it holds, not by how its address was spelled:
+        // Windows and macOS hand out the same file for other capitals (and Windows for a trailing dot).
+        if (extension.StartsWith(".htm", StringComparison.Ordinal) && bytes.AsSpan().IndexOf("src=\"/diagram-library.js\""u8) >= 0)
+            response.Headers["Content-Security-Policy"] = Diagrams.Policy(origin);
 
         await SendBytesAsync(response, bytes, contentType, 200);
     }

@@ -21,6 +21,8 @@ The complete source code comes with it, so you can read it or scan it with any t
 | Start at login | Off unless you switch it on; for your user only, with no administrator rights. Windows: a file in your Startup folder and a task in Task Scheduler. macOS: a LaunchAgent. Linux: an autostart file |
 | Backup | "Back up my data" downloads the data folder as a zip: secrets stay encrypted, everything else in it is readable, so treat the file like the data folder |
 | Data and code | Your data lives in a separate folder, outside the program folder |
+| Diagrams in notes | The drawing library (Mermaid) is a file you add yourself, if you want it. It is third-party code: you choose its source and keep it updated. It runs in a sandboxed frame with no origin: it gets a diagram's text and returns a drawing, and cannot read the app or call it; the browser blocks its requests (including WebRTC, switched off before it runs). Not every way of signalling out can be blocked (a browser connection hint, for example), so a hostile copy could leak the text of the diagrams it draws |
+| SVG pictures | An SVG file can carry scripts, so a note never stores one: an import draws it in your browser, where nothing in it runs, and saves the drawing as a PNG. SVG written into a note’s text stays text, and is only ever shown as a picture, which runs no script and loads nothing from outside |
 | Ready-to-run copy | For a fast start, MyHandyBox builds a copy on your computer from the source in this folder (`fast-start`), and builds it again when the source changes. If you have read or scanned the source and want to run exactly that, delete `fast-start.txt` and the `fast-start` folder |
 
 Your master password is turned into a key with PBKDF2-HMAC-SHA256, using 1,000,000 rounds.

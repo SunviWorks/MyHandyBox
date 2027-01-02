@@ -35,6 +35,9 @@ abstract class Feature
 {
     public abstract string Id { get; }
 
+    // True for a feature whose users are at home with commands and file paths: a product that has one shows them where it helps.
+    public virtual bool ForTechnicalUsers => false;
+
     // The link in the top bar and in the ☰ menu. No page: not in the bar.
     public virtual string? Page => null;
     public virtual string NavLabel => "";

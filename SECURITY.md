@@ -48,6 +48,8 @@ We welcome good-faith vulnerability reports. Reports will be reviewed as maintai
 - Do not expose a local application to other devices or networks unless you understand the implications and have appropriate protections in place.
 - Keep secure backups of important data, and test recovery where appropriate. Protect backup files with the same care as the original data.
 - Do not rely on MyHandyBox as your only copy of critical information or as the sole security control protecting valuable accounts.
+- An SVG file can carry scripts, so a note never stores one: when you import Markdown files, their SVG files are saved as PNG pictures, drawn in your browser where nothing in them runs.
+- If you add the optional Mermaid library to draw diagrams in notes, take it with the command on the Settings page (jsDelivr, a public copy of the official npm package) or from the Mermaid project itself, and keep it updated. If you use MyHandyBox at work, please check your organisation's policies before adding third-party libraries. Ensuring compliance is your responsibility. It is third-party code that MyHandyBox does not ship or check; MyHandyBox runs it in an isolated frame that cannot read your data, with its requests to the internet blocked by the browser. A browser cannot block every way of signalling out, so a hostile copy could still leak the text of the diagrams it draws.
 - Review the source and dependencies of any modified version before running it. An unofficial build may behave differently from the official release.
 - Follow your employer's security policies when using MyHandyBox for work. Obtain authorisation before storing or using organisational secrets.
 

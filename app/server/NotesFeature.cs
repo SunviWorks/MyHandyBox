@@ -11,6 +11,7 @@ sealed class NotesFeature : Feature
     public override string? Page => "/notes.html";
     public override string NavLabel => "Quick Notes";
     public override IReadOnlyList<string> Scripts => ["feature-notes.js"];
+    public override IReadOnlyDictionary<string, string[]> PageScripts { get; } = new Dictionary<string, string[]> { ["settings.html"] = ["settings-diagrams.js"] };
 
     public override void Create(AppServices services)
     {
